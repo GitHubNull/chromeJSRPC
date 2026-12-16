@@ -169,12 +169,15 @@
 
 仓库根 `test/` 是自带测试靶场（git 子模块，Flask 后端 + 多页页面，函数与 API 目录见 `test/README.md`），适合手动体验与回归：
 
+> 初学者建议从靶场首页的**关卡地图**开始：4 章 15 关（`/lab/01` … `/lab/15`）由浅入深，每关提供任务简报、知识点、操作步骤、验收标准、提示/参考解法与通关标记，跟着做即可从连接到闭包 RSA 逐步熟悉整个套件。
+
 ```bash
 git submodule update --init
 uv sync --project test
 uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 ```
 
+- 关卡地图 `/` 与关卡页 `/lab/01` … `/lab/15`：分级闯关路线与本地通关进度（localStorage）；
 - `/login`：`AppCrypto.encrypt`（path，this 绑定）、`AppCrypto.encodeAsync`（expression，Promise）、`AppCrypto.checkedDiv`（抛错）、`RangeValues.serialize`（序列化边界），以及 `AppAuth.login` / `AppAuth.me`（页面函数通过 `fetch` 与 Flask 后端 `/api/login`、`/api/me` 交互，登录成功会写入会话 Cookie）；
 - `/checkout`：`CheckoutCrypto.submitOrder`（页面内签名后 POST `/api/orders`，后端校验并记录订单）；
 - `/strict`：响应头严格 CSP（无 `unsafe-eval`）——用「试跑」对比 path（`StrictCrypto.tag` 成功）与 expression（`INVALID_CODE`）；

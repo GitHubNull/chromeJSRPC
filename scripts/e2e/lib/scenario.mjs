@@ -130,6 +130,49 @@ async function openPage(context, url, readyCheck, label, arg) {
   return page;
 }
 
+export async function verifyLabs(context, rangeUrl, log) {
+  for (let n = 1; n <= 15; n += 1) {
+    const res = await fetch(`${rangeUrl}/lab/${String(n).padStart(2, '0')}`);
+    if (res.status !== 200) throw new Error(`关卡页 /lab/${n} 返回 ${res.status}`);
+  }
+  const notFound = await fetch(`${rangeUrl}/lab/16`);
+  if (notFound.status !== 404) throw new Error(`/lab/16 应返回 404，实际 ${notFound.status}`);
+
+  const index = await context.newPage();
+  await index.goto(`${rangeUrl}/`, { waitUntil: 'load' });
+  const cards = await index.locator('.level-card[data-level]').count();
+  if (cards !== 15) throw new Error(`关卡地图应有 15 张关卡卡，实际 ${cards}`);
+  const chapters = await index.locator('[data-chapter]').count();
+  if (chapters !== 4) throw new Error(`关卡地图应有 4 个章节，实际 ${chapters}`);
+  const initial = await index.locator('.progress-panel [data-progress-summary]').innerText();
+  if (!initial.includes('已完成 0 / 15')) throw new Error(`初始进度异常: ${initial}`);
+
+  const lab = await context.newPage();
+  await lab.goto(`${rangeUrl}/lab/01`, { waitUntil: 'load' });
+  await lab.locator('[data-lab-toggle="1"]').click();
+  const toggleText = await lab.locator('[data-lab-toggle="1"]').innerText();
+  if (!toggleText.includes('已通关')) throw new Error(`标记通关后按钮文案异常: ${toggleText}`);
+  const codeWraps = await lab.locator('.code-wrap').count();
+  if (codeWraps === 0) throw new Error('关卡页代码块未生成复制按钮');
+
+  await index.reload({ waitUntil: 'load' });
+  const progressText = await index.locator('.progress-panel [data-progress-summary]').innerText();
+  if (!progressText.includes('已完成 1 / 15')) throw new Error(`关卡地图进度未更新: ${progressText}`);
+  const chapter1 = (await index.locator('[data-chapter-progress="1"]').innerText()).trim();
+  if (!chapter1.startsWith('1 / 5')) throw new Error(`第 1 章进度异常: ${chapter1}`);
+  const done = await index
+    .locator('.level-card[data-level="1"]')
+    .evaluate((el) => el.classList.contains('is-done'));
+  if (!done) throw new Error('关卡卡片未切换到已完成态');
+
+  await index.locator('[data-progress-reset]').click();
+  const afterReset = await index.locator('.progress-panel [data-progress-summary]').innerText();
+  if (!afterReset.includes('已完成 0 / 15')) throw new Error(`重置进度后异常: ${afterReset}`);
+  await lab.close();
+  await index.close();
+  log('graded labs verified (15 lab pages, 4 chapters, progress toggle & reset)');
+}
+
 export async function openScenarioPages(context, rangeUrl, log) {
   const pages = {};
   pages.login = await openPage(

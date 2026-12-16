@@ -55,19 +55,20 @@ scripts/
 ├── e2e/run_e2e.mjs            全链路验收编排（playwright-core 驱动 Chrome for Testing）
 ├── e2e/lib/harness.mjs        日志/等待/端口/进程/relay 与靶场 Flask 服务启动/Chrome 查找
 ├── e2e/lib/browser.mjs        无头 Chrome + 扩展启动、控制台 UI 操作（连接配置、新增注册）
-├── e2e/lib/scenario.mjs       靶场页面与 17 条注册目录、页面前置校验（含 /vault 挂载模拟）
+├── e2e/lib/scenario.mjs       靶场页面与 17 条注册目录、页面前置校验（含 /vault 挂载模拟）、verifyLabs 关卡校验
 ├── e2e/lib/tabs.mjs           chrome.tabs 查询/激活与标签页状态准备（active、lastAccessed）
 ├── e2e/sdk_check.py           SDK 验收断言（由 run_e2e.mjs 通过 uv run 调起，含后端交互/边界）
 ├── e2e/range_expect.py        靶场确定性算法与期望值的 Python 复算
 └── icons/generate_icons.py    纯标准库生成扩展 PNG 图标
 
-test/                          git 子模块 GitHubNull/chromeJSRPC-range：Flask 测试靶场
-├── server.py                  Flask 页面路由 + JSON API + session + 内存记录 + 仅 /strict 的 CSP 响应头
-├── templates/                 index/login/checkout/strict/frame/frame-child/tabs
-├── static/js/                 range-crypto.js（确定性编码）、app.js（AppCrypto/AppAuth/RangeValues）等
-├── static/{style,base,components,pages}.css  样式入口（@import 聚合）与分文件（各 ≤500 行）
+test/                          git 子模块 GitHubNull/chromeJSRPC-range：Flask 测试靶场（分级闯关 + 自由沙盒）
+├── server.py                  Flask 页面路由（含 /lab/<n>、404）+ JSON API + session + 内存记录 + 仅 /strict 的 CSP 响应头
+├── levels.py / levels_ch1..4.py  4 章 15 关的关卡内容（简报/知识点/步骤/验收/提示/参考解法）
+├── templates/                 index（关卡地图）/lab/notfound/login/checkout/strict/frame/frame-child/tabs/vault
+├── static/js/                 range-crypto.js、app.js、vault.js、progress.js（localStorage 进度）、lab.js（复制按钮）等
+├── static/{style,base,components,pages,lab}.css  样式入口（@import 聚合）与分文件（各 ≤500 行，暖调编辑风）
 ├── pyproject.toml / uv.lock   Flask 依赖（uv 管理，venv 建在 test/.venv）
-└── README.md                  靶场使用说明、函数/API 目录、固定向量与 E2E 契约
+└── README.md                  靶场使用说明、关卡表、函数/API 目录、固定向量与 E2E 契约
 
 doc/                           usage（使用）/ ai-guide（本目录）/ handover（交接）/ legal（法律）
 tmp/                           所有临时产物（gitignore，仅 .gitkeep）；e2e 产物在 tmp/e2e/
@@ -139,7 +140,8 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 ### 4.5 E2E 脚本
 
 - 靶场是位置在 `test/` 的子模块（`GitHubNull/chromeJSRPC-range`）：`server.py` 是 Flask 后端，提供页面（`/login`、`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`、进阶 `/vault`）与 JSON API（`/api/health`、`/api/login`、`/api/logout`、`/api/me`、`/api/orders`、`/api/vault/login`、`/api/records`、`/api/reset`）；页面函数定义在 `static/js/{range-crypto,app,checkout,strict,frame,frame-child,tabs,vault}.js`（`vault.js` 内含组件闭包 + 2048 位 RSA PKCS#1 v1.5 实现，页面不把函数挂到 `window`，仅提供 DOM 调试句柄 `#vault-app.__component`）；确定性算法与固定向量见 `test/README.md`。
-- `run_e2e.mjs` 只做编排：`lib/harness.mjs`（端口/等待/日志、启动 relay 与靶场服务 `uv run --project test python test/server.py --host 127.0.0.1 --port <free>`、Chrome 查找、子模块缺失提示）；`lib/browser.mjs`（无头持久化 Chrome 加载 `src/extension/dist`、扩展控制台 UI 配置连接/新增注册）；`lib/scenario.mjs`（靶场页面与 17 条注册目录、打开各页并校验命名空间、`StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、tabs slot；`/vault` 先确认 window 上无全局入口，再以 `window.__jsrpcTarget = #vault-app.__component` 模拟断点挂载）；`lib/tabs.mjs`（从扩展页 `chrome.tabs.query({})` 取 tab id、`chrome.tabs.update` 摆好 red active / yellow 最新 `lastAccessed` 并轮询确认）。
+- `run_e2e.mjs` 只做编排：`lib/harness.mjs`（端口/等待/日志、启动 relay 与靶场服务 `uv run --project test python test/server.py --host 127.0.0.1 --port <free>`、Chrome 查找、子模块缺失提示）；`lib/browser.mjs`（无头持久化 Chrome 加载 `src/extension/dist`、扩展控制台 UI 配置连接/新增注册）；`lib/scenario.mjs`（靶场页面与 17 条注册目录、打开各页并校验命名空间、`StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、tabs slot；`/vault` 先确认 window 上无全局入口，再以 `window.__jsrpcTarget = #vault-app.__component` 模拟断点挂载；`verifyLabs` 检查 `/lab/01`…`/lab/15` 全部 200、`/lab/16` 404、关卡地图 15 卡 4 章、通关标记/章节进度/卡片态/重置进度与代码块复制容器）；`lib/tabs.mjs`（从扩展页 `chrome.tabs.query({})` 取 tab id、`chrome.tabs.update` 摆好 red active / yellow 最新 `lastAccessed` 并轮询确认）。
+- 分级关卡：首页 `/` 是关卡地图，`/lab/01`…`/lab/15` 渲染 `templates/lab.html`；关卡内容在 `levels_ch1.py`…`levels_ch4.py`（`levels.py` 汇总 + `get_level`），改关卡只改这些内容文件即可；新增关卡要同步 `scripts/e2e/lib/scenario.mjs::verifyLabs` 中的页数/关卡数断言与 `test/README.md`。进度存浏览器 `localStorage` 键 `jsrpc-range-progress-v1`（进度条、关卡卡 `is-done`、章节计数、lab 按钮状态由 `progress.js` 统一刷新）；`lab.js` 为 `.lab-content pre` 添加复制按钮。暖调视觉样式分布在 `base.css`（主题/顶栏）、`components.css`（hero/卡片/表格/徽标）、`pages.css`（表单与沙盒组件/通用列表）、`lab.css`（关卡地图与关卡页）。
 - 注册全部走 UI 弹窗（URL 模式写主机+路径、不写端口）：`/login*` 8 条（rangeEncrypt / rangeEncryptAsync / rangeCheckedDiv / rangeRejectAsync / rangeDelay / rangeSerialize / authLogin / authMe）、`/checkout*` 1 条（checkoutSubmit）、`/strict` 2 条（strictTag path、strictExpr expression）、`/frame` 2 条（frameWhere、frameChildOnly）、`/tabs-active*` 与 `/tabs-order*` 各 1 条（tabActive、tabOrder）、`/vault*` 2 条（vaultRsa path `__jsrpcTarget.rsaPassword`、vaultLogin path `__jsrpcTarget.submitLogin`）。
 - `sdk_check.py` 通过 `uv run --project src/sdk` 运行，期望值来自同目录 `range_expect.py`：health/agents（17 个函数）、会话流程（`authMe` 未登录→`authLogin` 成功→`authMe` 命中 Cookie→错密码 401）、单条/50 项批量、`rangeCheckedDiv` 局部失败与 `BatchError`、`rangeRejectAsync` PAGE_ERROR、`rangeSerialize` 各边界（undefined/func/symbol→null、bigint→字符串、mixed、unicode、circular→PAGE_SERIALIZATION）、严格 CSP（strictTag 成功、strictExpr INVALID_CODE）、iframe（frameWhere=top、frameChildOnly FUNCTION_NOT_FOUND）、标签页（默认 red、`tab_id` blue、不存在的 tab_id TAB_NOT_FOUND、tabOrder=yellow）、超时（`rangeDelay` + `timeout_ms=300` → TIMEOUT 504 后恢复正常）、`checkoutSubmit` 签名下单、`vaultRsa`（512 位十六进制、随机填充两次不同、批量 2 项）、`vaultLogin`（后端返回 `{status:200,ok:true,user:"vault-user"}`）、未注册函数 404、异步客户端（单条/批量/下单/局部失败）。
 - SDK 验收后 `run_e2e.mjs` 直接请求靶场 `GET /api/orders` 与 `GET /api/records`，并用 SDK 返回的错误 RSA 密文 POST `/api/vault/login`（期望 401）：核对两笔订单（`ord-e2e-1`、`ord-e2e-2`）及签名与 SDK 返回值一致、登录尝试含 demo 成功与失败各一次、`vaultLogins` 含 `vault-user` 成功与失败各一次；再断言调用记录 UI 含 `rangeEncrypt` 并截图。失败时把 `tmp/e2e/relay.log` 与 `tmp/e2e/range.log` 尾部打进日志。
@@ -161,6 +163,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 12. **Git 仓库与子模块**：主仓库托管于私有仓库 `GitHubNull/chromeJSRPC`（`main`），`test/` 是指向 `GitHubNull/chromeJSRPC-range` 的 git 子模块。改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后先 `git submodule update --init`，并 `uv sync --project test` 准备靶场 Flask 依赖（只装 `test/.venv`）。
 13. **靶场 CSP / 编码 / RSA 约定**：严格 CSP 仅对 `/strict` 以响应头下发（无 `unsafe-eval`），E2E 断言 path 成功、expression `INVALID_CODE`，不断言 CSP 报错文案；登录 cipher 不带 `enc:` 前缀（服务端解码裸 Base64）；订单 `amount` 只接受整数或字符串（保证 JS `String(amount)` 与 Python 复算一致）。确定性算法的固定向量同时写在 `test/README.md`、`test/static/js/range-crypto.js` 与 `scripts/e2e/range_expect.py`。`/vault` 的 RSA 用测试专用 2048 位密钥（JS BigInt + `crypto.getRandomValues` 随机 PS、Flask `pow(c,d,n)` 解密），密文随机不可复算，只断言 512 位十六进制/两次不同/后端解密结果；E2E 模拟断点挂载：先校验 `window` 无入口，再执行 `window.__jsrpcTarget = document.querySelector('#vault-app').__component`。
 14. **E2E 标签页状态**：`lib/tabs.mjs` 通过扩展控制台页的 `chrome.tabs.query/update` 摆好 `red` 活动、`yellow` 最新 `lastAccessed` 并轮询确认后才运行 `sdk_check.py`；不要用 `sleep` 或 Playwright `bringToFront` 猜测时序。17 条注册经 UI 弹窗创建约需 18s，属正常。
+15. **关卡内容与进度**：关卡正文含 HTML 片段（`<pre>` 内常有多行 Python），在 `levels_ch*.py` 里多行片段必须用三引号字符串；`levels_ch*.py` 接近 500 行时按章节拆分，不要合并进单个大文件。进度只依赖 `localStorage` 与 DOM 约定（`[data-progress-summary]`、`[data-progress-bar]`、`.level-card[data-level]`、`[data-chapter]`、`[data-chapter-progress]`、`[data-lab-toggle]`、`[data-progress-reset]`），改模板结构需同步 `progress.js` 与 `verifyLabs`。宽松页面可用内联样式；`/strict` 页面 CSP 无 `unsafe-eval` 且 `style-src 'self'`，模板不得出现内联脚本或 `style=` 属性。
 
 ## 6. 文档同步清单
 

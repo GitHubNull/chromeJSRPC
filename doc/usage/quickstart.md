@@ -61,7 +61,7 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 浏览器打开：
 
 - <http://127.0.0.1:8787/login> —— 登录页，暴露 `AppCrypto`、`AppAuth`、`RangeValues` 等函数；表单会先加密密码再调用后端 `/api/login`（固定账户 `demo` / `range-pass`，可用于演示“与后端交互”的调用）；
-- <http://127.0.0.1:8787/> —— 目录页，列出全部页面（`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`、进阶 `/vault` 闭包 RSA 登录）、函数、后端 API 与可直接照抄的注册示例。
+- <http://127.0.0.1:8787/> —— 关卡地图：4 章 15 关由浅入深的闯关路线（`/lab/01` … `/lab/15`），每关有任务简报、知识点、步骤、验收标准与提示 / 参考解法；从 L01「注册第一个函数」开始最合适。页面下方「自由沙盒」保留全部场景页（`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`、进阶 `/vault` 闭包 RSA 登录）及函数、后端 API 与注册示例。
 
 真实页面里函数常藏在组件闭包中（不在 `window` 上），需要先在 DevTools 断点暂停时把组件实例挂到 `window` 再注册；URL 匹配模式写的是**当前标签页的 URL**而不是接口域名。这两点详见 [extension.md](extension.md#在真实页面定位并注册函数含闭包场景)。
 

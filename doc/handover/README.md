@@ -8,12 +8,13 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 
 - 调用链路：`Python SDK → HTTP(Bearer) → Rust relay → WebSocket → Chrome MV3 扩展 SW → chrome.scripting.executeScript(world=MAIN) → 页面函数`，结果原路返回。
 - 测试靶场：独立私有仓库 `GitHubNull/chromeJSRPC-range`（`main`），以 git 子模块挂在主仓库 `test/`（同一提交）；Flask 后端提供多页靶场与 JSON API（`/api/health`、`/api/login`、`/api/vault/login`、`/api/me`、`/api/orders`、`/api/records` 等），页面函数通过 `fetch` 与后端交互（加密登录、会话 Cookie、签名下单、闭包内 2048 位 RSA 加密登录）；`/vault` 进阶场景提供不挂 `window` 的闭包 RSA 函数，需断点挂载或 DOM 调试句柄接入。
+- 分级闯关：首页 `/` 是「关卡地图」（4 章 15 关、暖调高级编辑风视觉、本地通关进度与重置），每关 `/lab/01`…`/lab/15` 含任务简报、知识点、步骤、验收标准、折叠提示/参考解法与通关标记；原有场景页保留为「自由沙盒」。
 - 功能：
   - 函数注册（`path` 全局函数路径，无需 eval / `expression` 任意 JS 函数表达式，两模式并存）；
   - relay：多 Agent 连接、按 `agent`（名称或 ID）/函数声明路由、单条与批量（`args` / `items` 互斥）、`tab_id` 与 `timeout_ms` 覆盖、超时/断连/迟到结果处理、统一 JSON 错误信封；
   - 扩展控制台（`app.html`）：函数注册（搜索/增删改/试跑）、调用记录（搜索/分页/清空）、连接设置（地址归一化/Token/Agent 名称/Agent ID 复制/保存并重连）、顶栏实时连接状态；
   - SDK：同步 `JsrpcClient` + 异步 `AsyncJsrpcClient`，`call` / `batch`（`raise_on_error` 两模式、`BatchOutcome`）/ `agents` / `health`，异常体系 `JsrpcError > TransportError | AuthenticationError | RemoteError | BatchError`；
-  - E2E：真实 relay + 真实 Chrome for Testing + 真实未打包扩展 + `test/` 靶场 Flask 服务（17 条注册、后端交互、闭包 RSA、严格 CSP、iframe 限制、超时、序列化边界、多标签页、异步客户端）+ 后端记录核对 + 截图留档。
+  - E2E：真实 relay + 真实 Chrome for Testing + 真实未打包扩展 + `test/` 靶场 Flask 服务（17 条注册、后端交互、闭包 RSA、严格 CSP、iframe 限制、超时、序列化边界、多标签页、异步客户端、分级关卡与进度校验）+ 后端记录核对 + 截图留档。
   - 使用文档新增真实页面案例：DevTools 断点定位与闭包组件方法挂载（`window.__jsrpcTarget = this`）、URL 匹配模式匹配当前标签页 URL（非接口域名）、SDK 单条/批量/多行文本文件分批调用示例。
 
 ## 2. 交付物清单
@@ -23,7 +24,7 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | `src/extension/` | MV3 扩展源码、单测（4 文件 41 例）、`dist/` 构建产物 |
 | `src/relay/` | Rust 服务源码、集成测试（15 例）、`target/release/jsrpc-relay` |
 | `src/sdk/` | Python SDK 源码、单测（25 例）、`uv.lock`、`.venv/`（本地产物） |
-| `test/` | git 子模块 `GitHubNull/chromeJSRPC-range`：Flask 靶场（`server.py`、`templates/`、`static/js/`、`pyproject.toml`、`uv.lock`、`README.md`）、本地 `.venv/`（未入库） |
+| `test/` | git 子模块 `GitHubNull/chromeJSRPC-range`：Flask 靶场（`server.py`、`levels*.py` 15 关内容、`templates/`、`static/`、`pyproject.toml`、`uv.lock`、`README.md`）、本地 `.venv/`（未入库） |
 | `scripts/e2e/` | `run_e2e.mjs`、`sdk_check.py`、`range_expect.py`、`lib/{harness,browser,scenario,tabs}.mjs`、`package.json`（`playwright-core`） |
 | `scripts/icons/generate_icons.py` | 扩展 16/48/128 图标生成脚本（纯标准库） |
 | 根目录 | `README.md`、`AGENTS.md`、`LICENSE`（MIT）、`.gitignore`、`.gitmodules` |
@@ -46,7 +47,7 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | 靶场依赖/冒烟 | `uv sync --project test`；启动 `uv run --project test python test/server.py` | Flask 3.1.3 装入 `test/.venv`；`/api/health`、各页面 200、`/strict` 带 CSP 响应头、登录/会话/订单/记录与 `/api/vault/login` RSA 解密（对 512 位密文 Flask test_client 校验成功/错误密文 401）冒烟通过 |
 | 全链路 E2E | 仓库根 `node scripts/e2e/run_e2e.mjs` | 输出 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `ok: true` |
 
-E2E 最近一次通过时的 report 摘要：Service Worker `chrome-extension://<id>/background.js`；页面前置 `StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、4 个 tabs 页识别正确、`/vault` 无全局入口后经 `#vault-app.__component` 挂载；17 条注册（`/login*` 8、`/checkout*` 1、`/strict` 2、`/frame` 2、`/tabs-active*` 1、`/tabs-order*` 1、`/vault*` 2）；SDK `health {status:"ok",agents:1,version:"0.1.0"}`；单条 `"enc:Mj82NjUmMWs="`、异步 `"async:5LiW55WMLW9r"`、50 项批量、局部失败 `[true,false,true]`、序列化边界、严格 CSP 的 `INVALID_CODE`、iframe 的 `FUNCTION_NOT_FOUND`、超时 `TIMEOUT/504`、标签页 red/blue/yellow、`ord-e2e-1`/`ord-e2e-2` 签名一致、`vaultRsa` 512 位十六进制随机密文（两次不同、批量 2 项）、`vaultLogin` `{status:200,ok:true,user:"vault-user"}`；靶场后端记录 2 笔订单、2 次登录尝试（demo 成功 + 失败各一）、2 次 RSA 登录尝试（vault-user 成功 + 失败各一）；调用记录 UI 10 行含 `rangeEncrypt`。截图 `tmp/e2e/ui-registrations.png`、`tmp/e2e/ui-logs.png` 已核对。
+E2E 最近一次通过时的 report 摘要：Service Worker `chrome-extension://<id>/background.js`；页面前置 `StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、4 个 tabs 页识别正确、`/vault` 无全局入口后经 `#vault-app.__component` 挂载；分级关卡校验通过（`/lab/01`…`/lab/15` 全部 200、`/lab/16` 为 404，关卡地图 15 卡 4 章，`/lab/01` 标记通关后首页进度 `已完成 1 / 15`、第 1 章 `1 / 5`、卡片已完成态，重置进度回 0，代码块复制容器生成）；17 条注册（`/login*` 8、`/checkout*` 1、`/strict` 2、`/frame` 2、`/tabs-active*` 1、`/tabs-order*` 1、`/vault*` 2）；SDK `health {status:"ok",agents:1,version:"0.1.0"}`；单条 `"enc:Mj82NjUmMWs="`、异步 `"async:5LiW55WMLW9r"`、50 项批量、局部失败 `[true,false,true]`、序列化边界、严格 CSP 的 `INVALID_CODE`、iframe 的 `FUNCTION_NOT_FOUND`、超时 `TIMEOUT/504`、标签页 red/blue/yellow、`ord-e2e-1`/`ord-e2e-2` 签名一致、`vaultRsa` 512 位十六进制随机密文（两次不同、批量 2 项）、`vaultLogin` `{status:200,ok:true,user:"vault-user"}`；靶场后端记录 2 笔订单、2 次登录尝试（demo 成功 + 失败各一）、2 次 RSA 登录尝试（vault-user 成功 + 失败各一）；调用记录 UI 10 行含 `rangeEncrypt`。截图 `tmp/e2e/ui-registrations.png`、`tmp/e2e/ui-logs.png` 已核对。
 
 已验证的运行环境：Linux（Mint），Node v24.22.1，pnpm，Rust 工具链，uv，Chrome for Testing 156（`~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`，headless + 持久化隔离 profile）。
 

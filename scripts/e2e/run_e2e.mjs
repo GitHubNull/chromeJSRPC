@@ -41,7 +41,7 @@ import {
   openExtensionConsole,
   waitForServiceWorker,
 } from './lib/browser.mjs';
-import { EXPECTED_FUNCTIONS, REGISTRATIONS, openScenarioPages } from './lib/scenario.mjs';
+import { EXPECTED_FUNCTIONS, REGISTRATIONS, openScenarioPages, verifyLabs } from './lib/scenario.mjs';
 import { prepareTabSelection } from './lib/tabs.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -194,6 +194,9 @@ async function main() {
       iframeChildOnly: true,
       tabPages: Object.keys(pages).filter((key) => key.includes(':')),
     };
+
+    await verifyLabs(context, rangeUrl, log);
+    report.steps.labs = { total: 15, chapters: 4, progressToggle: true };
 
     const appPage = await openExtensionConsole(context, extensionId);
     log('extension console opened');
