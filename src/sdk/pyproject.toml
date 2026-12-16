@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chrome-jsrpc"
-version = "0.1.0"
+version = "0.2.0"
 description = "Python SDK for chromeJSRPC: call JS functions registered in the Chrome extension through jsrpc-relay"
 requires-python = ">=3.10"
 license = "MIT"

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "chromeJSRPC Bridge",
   "short_name": "JSRPC",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "把目标页面里的 JS 函数注册出来，通过 relay 服务远程/批量调用（加密、编码等）。",
   "minimum_chrome_version": "116",
   "icons": {
