@@ -1,0 +1,233 @@
+/* ---------- cover ---------- */
+.cover-head {
+  min-width: 0;
+}
+
+.cover-title {
+  margin-top: 26px;
+  font: 900 102px/1.16 var(--serif);
+  letter-spacing: 1px;
+}
+
+.cover-sub {
+  margin-top: 26px;
+  font: 500 25px/1.65 var(--sans);
+  color: var(--muted);
+}
+
+.cover-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+.cover-arrow {
+  color: var(--dim);
+  font: 700 22px var(--sans);
+}
+
+.cover-foot {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 40px;
+  flex-wrap: wrap;
+}
+
+.cover-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 26px;
+  border-radius: 20px;
+}
+
+.cover-github > svg {
+  width: 38px;
+  height: 38px;
+  color: #f0e9dd;
+  flex: none;
+}
+
+.cover-repo {
+  text-align: left;
+}
+
+.cover-repo b {
+  display: block;
+  font: 700 24px var(--sans);
+}
+
+.cover-repo span {
+  font: 500 17px var(--mono);
+  color: var(--amber);
+}
+
+.cover-note {
+  font: 700 19px var(--sans);
+  color: #ffc38d;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 170, 110, 0.5);
+  background: rgba(255, 150, 80, 0.1);
+  white-space: nowrap;
+}
+
+.cover-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.cover-browser {
+  width: 100%;
+}
+
+.cover-browser .browser-body {
+  aspect-ratio: 16 / 10;
+}
+
+.cover-term {
+  width: 580px;
+  align-self: flex-end;
+  margin-top: -70px;
+  margin-right: -16px;
+  position: relative;
+  z-index: 2;
+}
+
+.cover-term .term-body {
+  font-size: 19px;
+  line-height: 1.7;
+  padding: 16px 20px;
+}
+
+.cover-spot {
+  left: 10.4%;
+  top: 63.6%;
+  width: 20.2%;
+  height: 11.4%;
+  opacity: 0.95;
+}
+
+.cover-spot-label {
+  left: 10.4%;
+  top: 76.2%;
+  opacity: 1;
+}
+
+.cover-landscape {
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+  grid-template-rows: auto auto;
+  column-gap: 50px;
+  align-content: center;
+  padding: 92px 96px 84px;
+}
+
+.cover-landscape .cover-head {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+}
+
+.cover-landscape .cover-visual {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  min-width: 0;
+}
+
+.cover-landscape .cover-foot {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin-top: 34px;
+}
+
+.cover-landscape .cover-title {
+  font-size: 82px;
+  margin-top: 22px;
+}
+
+.cover-landscape .cover-sub {
+  font-size: 23px;
+  margin-top: 20px;
+}
+
+.cover-landscape .cover-flow {
+  margin-top: 24px;
+}
+
+/* portrait cover */
+.cover-portrait {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 110px 72px 84px;
+  gap: 0;
+}
+
+.cover-portrait .cover-kicker-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.cover-portrait .cover-title {
+  margin-top: 28px;
+  font-size: 94px;
+  line-height: 1.15;
+}
+
+.cover-portrait .cover-sub {
+  margin-top: 24px;
+  font-size: 24px;
+}
+
+.cover-portrait .cover-flow {
+  justify-content: center;
+  margin-top: 26px;
+}
+
+.cover-portrait .cover-visual {
+  width: 100%;
+  margin-top: 30px;
+  align-items: center;
+}
+
+.cover-portrait .cover-term {
+  width: 84%;
+  align-self: center;
+  margin-top: -58px;
+  margin-right: 0;
+}
+
+.cover-portrait .cover-term .term-body {
+  font-size: 22px;
+  padding: 18px 24px;
+}
+
+.cover-portrait .cover-foot {
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.cover-portrait .cover-github {
+  padding: 20px 32px;
+}
+
+.cover-portrait .cover-repo b {
+  font-size: 27px;
+}
+
+.cover-portrait .cover-repo span {
+  font-size: 19px;
+}
+
+.cover-portrait .cover-note {
+  font-size: 21px;
+  padding: 13px 24px;
+}

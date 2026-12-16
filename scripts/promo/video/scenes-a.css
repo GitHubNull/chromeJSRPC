@@ -1,0 +1,379 @@
+/* ===================== landscape scenes (1920x1080) ===================== */
+
+/* ---- hook ---- */
+.hook-head {
+  text-align: center;
+}
+
+.hook-head .h1 {
+  margin-top: 20px;
+  font-size: 78px;
+}
+
+.hook-line {
+  display: inline-block;
+}
+
+.hook-panels {
+  display: flex;
+  gap: 44px;
+  margin-top: 30px;
+  align-items: stretch;
+}
+
+.hook-browser {
+  width: 860px;
+  flex: none;
+}
+
+.hook-browser .browser-body {
+  aspect-ratio: 16 / 10;
+}
+
+.hook-term {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hook-term .term-body {
+  font-size: 23px;
+  line-height: 1.8;
+  padding: 26px 28px;
+}
+
+.hook-spot {
+  left: 10.4%;
+  top: 63.6%;
+  width: 20.2%;
+  height: 11.4%;
+}
+
+.hook-spot-label {
+  left: 10.4%;
+  top: 76.2%;
+}
+
+/* ---- pain ---- */
+.pain-head .h2 {
+  margin-top: 20px;
+}
+
+.pain-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  margin-top: 54px;
+}
+
+.pain-card {
+  position: relative;
+  padding: 44px 40px 48px;
+  height: 468px;
+  overflow: hidden;
+}
+
+.pain-no {
+  position: absolute;
+  right: 30px;
+  top: 16px;
+  font: 900 108px/1 var(--serif);
+  color: rgba(233, 166, 91, 0.3);
+}
+
+.pain-ico {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: rgba(233, 166, 91, 0.12);
+  border: 1px solid rgba(233, 166, 91, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f1b571;
+}
+
+.pain-ico svg {
+  width: 34px;
+  height: 34px;
+}
+
+.pain-card h3 {
+  margin-top: 34px;
+  font: 900 40px var(--serif);
+}
+
+.pain-card p {
+  margin-top: 16px;
+  font: 500 21px/1.65 var(--sans);
+  color: var(--muted);
+  max-width: 400px;
+}
+
+.stamp {
+  position: absolute;
+  right: 34px;
+  bottom: 34px;
+  padding: 10px 20px;
+  border: 3px solid rgba(255, 110, 110, 0.85);
+  color: #ff8f8f;
+  font: 900 26px var(--sans);
+  letter-spacing: 3px;
+  border-radius: 12px;
+  transform: rotate(-7deg);
+  opacity: 0;
+}
+
+/* ---- arch ---- */
+.arch-head {
+  text-align: center;
+}
+
+.arch-title {
+  margin-top: 18px;
+  font-size: 62px;
+}
+
+.arch-sub {
+  margin-top: 14px;
+  font: 500 20px var(--sans);
+  color: var(--muted);
+}
+
+.arch-diagram {
+  position: absolute;
+  left: 96px;
+  right: 96px;
+  top: 332px;
+  height: 520px;
+}
+
+.arch-flow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arch-node {
+  width: 306px;
+  flex: none;
+  padding: 26px 22px 22px;
+  text-align: center;
+  position: relative;
+}
+
+.arch-node-ico {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(233, 166, 91, 0.12);
+  border: 1px solid rgba(233, 166, 91, 0.3);
+  color: #f0b46e;
+}
+
+.arch-node-ico svg {
+  width: 28px;
+  height: 28px;
+}
+
+.arch-node-ico.blue {
+  background: rgba(125, 166, 255, 0.12);
+  border-color: rgba(125, 166, 255, 0.32);
+  color: #9cbcff;
+}
+
+.arch-node-ico.green {
+  background: rgba(75, 214, 156, 0.12);
+  border-color: rgba(75, 214, 156, 0.32);
+  color: #6fe3b3;
+}
+
+.arch-node-name {
+  margin-top: 14px;
+  font: 800 26px var(--sans);
+}
+
+.arch-node-desc {
+  margin-top: 6px;
+  font: 500 16px var(--sans);
+  color: var(--muted);
+}
+
+.arch-node-code {
+  margin-top: 14px;
+  font: 600 14px/1.45 var(--mono);
+  color: #cbb58f;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  padding: 8px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arch-link {
+  width: 138px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  position: relative;
+}
+
+.arch-link-label {
+  font: 600 13.5px/1.35 var(--mono);
+  color: #93a6bd;
+  text-align: center;
+  padding: 0 6px;
+}
+
+.arch-link-line {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(233, 166, 91, 0.25), rgba(125, 166, 255, 0.55));
+  position: relative;
+}
+
+.arch-link-line::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  border-left: 8px solid rgba(125, 166, 255, 0.75);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.arch-packet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.arch-node {
+  z-index: 2;
+  background: linear-gradient(180deg, #1e2836 0%, #161e29 100%);
+}
+
+.arch-packet .pkt-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffd28f;
+  box-shadow:
+    0 0 0 5px rgba(233, 166, 91, 0.25),
+    0 0 24px rgba(255, 190, 110, 0.9);
+  transform: translate(-50%, -50%);
+}
+
+.arch-packet.resp .pkt-dot {
+  background: #8ef0c5;
+  box-shadow:
+    0 0 0 5px rgba(75, 214, 156, 0.22),
+    0 0 24px rgba(75, 214, 156, 0.85);
+}
+
+.pkt-chip {
+  position: absolute;
+  left: 0;
+  bottom: 18px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 600 14px var(--mono);
+  background: rgba(8, 12, 18, 0.94);
+  border: 1px solid rgba(125, 166, 255, 0.45);
+  color: #cfe0ff;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+.arch-packet.resp .pkt-chip {
+  border-color: rgba(75, 214, 156, 0.5);
+  color: #b6f5d8;
+}
+
+.arch-ticker {
+  position: absolute;
+  left: 50%;
+  top: 372px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.82);
+  border: 1px solid rgba(125, 166, 255, 0.42);
+  font: 600 18px var(--mono);
+  color: #cfe0ff;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.arch-ticker .ticker-mark {
+  font: 700 19px var(--mono);
+  color: var(--blue);
+}
+
+.arch-ticker.resp {
+  border-color: rgba(233, 166, 91, 0.45);
+  color: #f4c790;
+}
+
+.arch-ticker.resp .ticker-mark {
+  color: var(--amber);
+}
+
+.arch-ticker.done {
+  border-color: rgba(75, 214, 156, 0.45);
+  background: rgba(75, 214, 156, 0.1);
+  color: #9df1cd;
+  font: 700 19px var(--sans);
+}
+
+.arch-ticker.done .ticker-mark {
+  color: var(--green);
+  font-family: var(--sans);
+}
+
+.arch-batch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 150px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+
+.batch-dots {
+  display: flex;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.batch-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--amber);
+  opacity: 0;
+}
+

@@ -1,0 +1,19 @@
+{
+  "name": "chrome-jsrpc-promo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure-code promo pipeline for chromeJSRPC: real-UI capture, code-synthesized video + audio, article and card generation",
+  "scripts": {
+    "capture": "node capture/capture.mjs",
+    "audio": "node audio/build_audio.mjs",
+    "video": "node video/render.mjs",
+    "article": "node article/build_article.mjs",
+    "cards": "node cards/build_cards.mjs",
+    "all": "node run_all.mjs"
+  },
+  "dependencies": {
+    "marked": "^18.4.2",
+    "playwright-core": "^1.56.0"
+  }
+}

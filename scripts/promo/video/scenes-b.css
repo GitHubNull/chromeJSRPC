@@ -1,0 +1,292 @@
+/* ---- demo ---- */
+.demo-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.demo-head .h2 {
+  margin-top: 16px;
+  font-size: 54px;
+}
+
+.demo-stack-tags {
+  font: 600 16px var(--mono);
+  color: var(--dim);
+  letter-spacing: 0.5px;
+  padding-bottom: 10px;
+  white-space: nowrap;
+}
+
+.demo-shots {
+  display: flex;
+  gap: 30px;
+  margin-top: 24px;
+}
+
+.demo-shot {
+  flex: 1;
+  min-width: 0;
+}
+
+.shot-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 19px var(--sans);
+  color: #ddd3c2;
+  margin-bottom: 11px;
+  white-space: nowrap;
+}
+
+.step-no {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(233, 166, 91, 0.16);
+  border: 1px solid rgba(233, 166, 91, 0.5);
+  color: #f5bd7c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 800 15px var(--mono);
+}
+
+.shot-frame {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: #101821;
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+  aspect-ratio: 16 / 10;
+}
+
+.shot-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.shot-1-spot {
+  left: 10.4%;
+  top: 63.4%;
+  width: 20.6%;
+  height: 11.8%;
+}
+
+.shot-2-spot {
+  left: 10%;
+  top: 31.2%;
+  width: 80%;
+  height: 6.2%;
+}
+
+.shot-3-spot {
+  left: 10.2%;
+  top: 34.6%;
+  width: 67%;
+  height: 5.4%;
+  border-color: #ff7b7b;
+  box-shadow:
+    0 0 0 7px rgba(255, 123, 123, 0.14),
+    0 0 36px rgba(255, 123, 123, 0.35);
+}
+
+.demo-terms {
+  display: flex;
+  gap: 30px;
+  margin-top: 22px;
+}
+
+.demo-term {
+  flex: 1;
+  min-width: 0;
+}
+
+.demo-term .term-body {
+  font-size: 17px;
+  line-height: 1.64;
+  padding: 15px 20px;
+  height: 190px;
+}
+
+/* ---- features ---- */
+.feat-head .h2 {
+  margin-top: 16px;
+  font-size: 54px;
+}
+
+.feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 34px;
+}
+
+.feat-tile {
+  position: relative;
+  padding: 28px 30px 26px;
+  height: 262px;
+}
+
+.feat-ico {
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(233, 166, 91, 0.12);
+  border: 1px solid rgba(233, 166, 91, 0.32);
+  color: #f0b46e;
+}
+
+.feat-ico svg {
+  width: 27px;
+  height: 27px;
+}
+
+.feat-ico.blue {
+  background: rgba(125, 166, 255, 0.12);
+  border-color: rgba(125, 166, 255, 0.32);
+  color: #9cbcff;
+}
+
+.feat-ico.green {
+  background: rgba(75, 214, 156, 0.12);
+  border-color: rgba(75, 214, 156, 0.32);
+  color: #6fe3b3;
+}
+
+.feat-tile h3 {
+  margin-top: 18px;
+  font: 800 27px var(--sans);
+}
+
+.feat-tile p {
+  margin-top: 9px;
+  font: 500 17.5px/1.55 var(--sans);
+  color: var(--muted);
+}
+
+.feat-chip {
+  position: absolute;
+  left: 30px;
+  bottom: 22px;
+  font: 600 14px var(--mono);
+  color: #c9b491;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.feat-foot {
+  margin-top: 26px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  font: 600 19px var(--sans);
+  color: #cfc4b3;
+}
+
+/* ---- outro ---- */
+.scene-outro {
+  text-align: center;
+  padding-top: 150px;
+}
+
+.outro-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+
+.outro-brand .brand-mark {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+}
+
+.outro-brand .brand-mark svg {
+  width: 52px;
+  height: 52px;
+}
+
+.outro-name {
+  font: 900 92px var(--serif);
+  letter-spacing: 1px;
+}
+
+.outro-tag {
+  margin-top: 22px;
+  font: 500 29px var(--sans);
+  color: var(--muted);
+}
+
+.outro-github {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 50px;
+  padding: 24px 44px;
+  border-radius: 24px;
+}
+
+.outro-github > svg {
+  width: 48px;
+  height: 48px;
+  color: #f0e9dd;
+  flex: none;
+}
+
+.outro-repo {
+  text-align: left;
+}
+
+.outro-repo b {
+  display: block;
+  font: 700 30px var(--sans);
+}
+
+.outro-repo span {
+  font: 500 21px var(--mono);
+  color: var(--amber);
+}
+
+.outro-pills {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.outro-disclaimer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 44px;
+  padding: 14px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 170, 110, 0.5);
+  background: rgba(255, 150, 80, 0.1);
+  color: #ffc38d;
+  font: 700 23px var(--sans);
+  letter-spacing: 0.5px;
+}
+
+.outro-foot {
+  margin-top: 32px;
+  font: 600 18px var(--sans);
+  color: var(--dim);
+  letter-spacing: 2px;
+}
+

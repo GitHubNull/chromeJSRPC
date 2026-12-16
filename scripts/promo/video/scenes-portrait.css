@@ -1,0 +1,375 @@
+/* ===================== portrait scenes (1080x1920) ===================== */
+[data-layout="portrait"] .topbar {
+  top: 82px;
+  left: 64px;
+  right: 64px;
+}
+
+[data-layout="portrait"] .brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+[data-layout="portrait"] .brand-mark svg {
+  width: 19px;
+  height: 19px;
+}
+
+[data-layout="portrait"] .brand-name {
+  font-size: 21px;
+}
+
+[data-layout="portrait"] .brand-sub {
+  display: none;
+}
+
+[data-layout="portrait"] .topbar-right {
+  font-size: 12px;
+}
+
+[data-layout="portrait"] #subtitle {
+  bottom: 268px;
+  max-width: 950px;
+  font-size: 37px;
+  padding: 16px 36px;
+  border-radius: 30px;
+  white-space: normal;
+}
+
+[data-layout="portrait"] .scene {
+  padding: 148px 72px 310px;
+}
+
+[data-layout="portrait"] .kicker {
+  font-size: 18px;
+  padding: 10px 20px;
+}
+
+[data-layout="portrait"] .h1 {
+  font-size: 80px;
+}
+
+[data-layout="portrait"] .h2 {
+  font-size: 62px;
+}
+
+[data-layout="portrait"] .sub {
+  font-size: 22px;
+}
+
+/* portrait hook */
+[data-layout="portrait"] .hook-head {
+  text-align: center;
+}
+
+[data-layout="portrait"] .hook-head .h1 {
+  margin-top: 22px;
+  font-size: 68px;
+}
+
+[data-layout="portrait"] .hook-panels {
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 26px;
+}
+
+[data-layout="portrait"] .hook-browser {
+  width: 100%;
+}
+
+[data-layout="portrait"] .hook-term .term-body {
+  font-size: 23px;
+  line-height: 1.75;
+  padding: 20px 24px;
+}
+
+/* portrait arch */
+[data-layout="portrait"] .arch-head {
+  text-align: center;
+}
+
+[data-layout="portrait"] .arch-title {
+  margin-top: 18px;
+  font-size: 68px;
+}
+
+[data-layout="portrait"] .arch-sub {
+  margin-top: 12px;
+  font-size: 19px;
+}
+
+[data-layout="portrait"] .arch-diagram {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  height: auto;
+  margin-top: 26px;
+}
+
+[data-layout="portrait"] .arch-flow {
+  position: relative;
+  top: auto;
+  flex-direction: column;
+  align-items: center;
+}
+
+[data-layout="portrait"] .arch-node {
+  width: 100%;
+  max-width: 780px;
+  padding: 20px 24px 18px;
+}
+
+[data-layout="portrait"] .arch-node-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+[data-layout="portrait"] .arch-node-ico svg {
+  width: 24px;
+  height: 24px;
+}
+
+[data-layout="portrait"] .arch-node-name {
+  margin-top: 10px;
+  font-size: 24px;
+}
+
+[data-layout="portrait"] .arch-node-desc {
+  margin-top: 4px;
+  font-size: 14.5px;
+}
+
+[data-layout="portrait"] .arch-node-code {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 13.5px;
+  padding: 6px 12px;
+}
+
+[data-layout="portrait"] .arch-link {
+  width: 100%;
+  height: 74px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-layout="portrait"] .arch-link-label {
+  position: absolute;
+  left: calc(50% + 22px);
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: left;
+  white-space: nowrap;
+  font-size: 14.5px;
+}
+
+[data-layout="portrait"] .arch-link-line {
+  width: 2px;
+  height: 58px;
+  background: linear-gradient(180deg, rgba(233, 166, 91, 0.25), rgba(125, 166, 255, 0.55));
+}
+
+[data-layout="portrait"] .arch-link-line::after {
+  right: auto;
+  left: -4px;
+  top: auto;
+  bottom: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 8px solid rgba(125, 166, 255, 0.75);
+  border-bottom: none;
+}
+
+[data-layout="portrait"] .arch-ticker {
+  position: static;
+  transform: none;
+  margin: 10px auto 0;
+  width: fit-content;
+  display: flex;
+}
+
+[data-layout="portrait"] .arch-batch {
+  position: static;
+  margin-top: 18px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+[data-layout="portrait"] .pill {
+  font-size: 17px;
+  padding: 9px 16px;
+}
+
+/* portrait demo */
+[data-layout="portrait"] .demo-head {
+  display: block;
+}
+
+[data-layout="portrait"] .demo-head .h2 {
+  margin-top: 12px;
+  font-size: 54px;
+}
+
+[data-layout="portrait"] .demo-stack-tags {
+  display: none;
+}
+
+[data-layout="portrait"] .demo-shots {
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+[data-layout="portrait"] .demo-shot {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout="portrait"] .shot-cap {
+  font-size: 19px;
+  margin-bottom: 7px;
+}
+
+[data-layout="portrait"] .shot-frame {
+  width: 700px;
+  height: 438px;
+  aspect-ratio: auto;
+  align-self: center;
+}
+
+[data-layout="portrait"] .demo-shot-logs {
+  display: none;
+}
+
+[data-layout="portrait"] .demo-terms {
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+[data-layout="portrait"] .demo-term-single .term {
+  position: relative;
+}
+
+[data-layout="portrait"] .demo-term .term-body {
+  font-size: 17.5px;
+  height: 184px;
+  padding: 13px 20px;
+}
+
+[data-layout="portrait"] .demo-term-single .term-body-alt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+}
+
+[data-layout="portrait"] .demo-term-batch {
+  display: none;
+}
+
+/* portrait outro */
+[data-layout="portrait"] .scene-outro {
+  padding-top: 420px;
+}
+
+[data-layout="portrait"] .outro-brand {
+  gap: 22px;
+}
+
+[data-layout="portrait"] .outro-brand .brand-mark {
+  width: 90px;
+  height: 90px;
+  border-radius: 24px;
+}
+
+[data-layout="portrait"] .outro-brand .brand-mark svg {
+  width: 48px;
+  height: 48px;
+}
+
+[data-layout="portrait"] .outro-name {
+  font-size: 84px;
+}
+
+[data-layout="portrait"] .outro-tag {
+  margin-top: 24px;
+  font-size: 26px;
+  line-height: 1.55;
+  padding: 0 24px;
+}
+
+[data-layout="portrait"] .outro-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 46px;
+  padding: 0 20px;
+}
+
+[data-layout="portrait"] .outro-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  font: 700 22px var(--sans);
+  color: #e9dfd0;
+  text-align: left;
+}
+
+[data-layout="portrait"] .outro-chip svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  color: var(--amber);
+}
+
+[data-layout="portrait"] .outro-chip.blue svg {
+  color: var(--blue);
+}
+
+[data-layout="portrait"] .outro-chip.green svg {
+  color: var(--green);
+}
+
+[data-layout="portrait"] .outro-github {
+  margin-top: 44px;
+  padding: 22px 34px;
+}
+
+[data-layout="portrait"] .outro-repo b {
+  font-size: 27px;
+}
+
+[data-layout="portrait"] .outro-repo span {
+  font-size: 19px;
+}
+
+[data-layout="portrait"] .outro-pills {
+  display: none;
+}
+
+[data-layout="portrait"] .outro-disclaimer {
+  margin-top: 40px;
+  padding: 15px 28px;
+  font-size: 22px;
+}
+
+[data-layout="portrait"] .outro-foot {
+  margin-top: 28px;
+  font-size: 16px;
+}
+
+[data-layout="portrait"] .outro-chips {
+  display: grid;
+}
+
+[data-layout="landscape"] .outro-chips {
+  display: none;
+}
