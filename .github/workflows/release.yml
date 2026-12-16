@@ -22,20 +22,10 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
-      - name: 检查子模块凭据
-        env:
-          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$SUBMODULE_TOKEN" ]]; then
-            echo "::error::未配置 Repository Secret SUBMODULE_TOKEN（需对 chromeJSRPC 与 chromeJSRPC-range 均有 Contents: Read 权限的 PAT），配置步骤见 doc/usage/release.md"
-            exit 1
-          fi
-
-      - name: Checkout（含私有靶场子模块）
+      - name: Checkout（含靶场子模块）
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.SUBMODULE_TOKEN }}
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
           submodules: recursive
 
       - name: 校验 SemVer 与四处版本一致性
@@ -269,19 +259,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: 检查子模块凭据
-        env:
-          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$SUBMODULE_TOKEN" ]]; then
-            echo "::error::未配置 Repository Secret SUBMODULE_TOKEN，无法检出私有靶场子模块"
-            exit 1
-          fi
-
       - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.SUBMODULE_TOKEN }}
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
           submodules: recursive
 
       - uses: astral-sh/setup-uv@v10

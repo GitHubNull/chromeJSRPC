@@ -9,15 +9,11 @@
 | 推版本标签（正式发布） | 推送符合 SemVer 的 `v*` 标签，如 `v0.1.0` | 全量构建并创建 GitHub Release，附上全部产物与自动生成的 Release Notes |
 | 手动触发（仅构建） | GitHub 仓库 → Actions → `release` → Run workflow（选分支） | 跑完全部测试、打包与教程导出，产物只挂在该次运行的 **Artifacts**，**不创建 Release** |
 
-## 一次性前置：配置私有子模块凭据
+## 子模块检出与凭据说明
 
-主仓库 `GitHubNull/chromeJSRPC` 与靶场 `GitHubNull/chromeJSRPC-range` 均为私有仓库。默认 `GITHUB_TOKEN` 无法读取同账号下的其他私有仓库，因此需要在主仓库配置一个 PAT：
+主仓库 `GitHubNull/chromeJSRPC` 与靶场 `GitHubNull/chromeJSRPC-range` 均为公开仓库，工作流默认使用内置 `GITHUB_TOKEN` 即可直接检出代码与靶场子模块，**无需任何额外配置**；创建 Release 也使用工作流自动注入的 `GITHUB_TOKEN`（仅 `release` job 授予 `contents: write`）。
 
-1. 在 GitHub 生成 Fine-grained personal access token（或具有 `repo` 读取权限的 Classic PAT）：Repository access 同时勾选 `GitHubNull/chromeJSRPC` 与 `GitHubNull/chromeJSRPC-range`，权限授予 **Contents: Read-only**（细粒度 PAT 建议同时给主仓库 Contents: Read，因为 `actions/checkout` 会用同一个 token 拉取主仓库与子模块）。
-2. 打开 `GitHubNull/chromeJSRPC` → **Settings → Secrets and variables → Actions → New repository secret**：
-   - Name：`SUBMODULE_TOKEN`
-   - Secret：粘贴上一步的 PAT
-3. 保存即可。未配置或过期时，`validate` / `build-range` 会在开头给出明确报错并终止。
+> 若日后把靶场 `chromeJSRPC-range` 改回私有仓库，默认 `GITHUB_TOKEN` 将无法跨仓库读取子模块。此时可在 GitHub 生成一个对两仓库均有 **Contents: Read-only** 权限的 Fine-grained PAT，并在主仓库 **Settings → Secrets and variables → Actions** 中保存为 `SUBMODULE_TOKEN`；工作流会自动优先使用它（`secrets.SUBMODULE_TOKEN || github.token`）。
 
 ## 正式发版步骤
 
@@ -50,7 +46,7 @@ git push origin v0.1.0
 推送标签后 GitHub Actions 自动执行：
 
 ```
-validate（SemVer + 四处版本一致性 + 私有子模块检出）
+validate（SemVer + 四处版本一致性 + 靶场子模块检出）
    ├── build-relay（Linux 集成测试 + Linux / Windows / macOS arm64 / macOS x86_64 四平台编译与 --help 冒烟）
    ├── build-extension（vue-tsc + vitest + vite build + zip 结构校验）
    ├── build-sdk（pytest + uv build wheel/sdist）
@@ -103,6 +99,6 @@ google-chrome --headless=new --no-pdf-header-footer \
 
 ## 成本与维护提示
 
-- 私有仓库的 GitHub Actions 按倍率消耗分钟数：Linux 1×、Windows 2×、macOS **10×**。本工作流仅在推 `v*` 标签或手动触发时运行，并启用了 Rust / pnpm / uv / npm 缓存；单次全矩阵发布粗估约 75–100 billed 分钟。
+- 公开仓库使用 GitHub 托管标准 runner 不计费；若改回私有仓库则按倍率消耗分钟数（Linux 1×、Windows 2×、macOS **10×**）。本工作流仅在推 `v*` 标签或手动触发时运行，并启用了 Rust / pnpm / uv / npm 缓存；单次全矩阵发布粗估约 75–100 分钟（私有计费口径）。
 - macOS 构建使用 `macos-26`（arm64）与 `macos-26-intel`（x86_64）原生 runner；GitHub 已退役 `macos-13` / `macos-14`，2027 年 8 月后 GitHub-hosted runner 将全面停止支持 macOS x86_64，届时如仍构建 Intel 包需调整矩阵。
 - 修改打包内容、产物命名或新增平台时，改 `.github/workflows/release.yml` 并同步更新本文档。

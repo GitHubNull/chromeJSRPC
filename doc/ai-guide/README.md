@@ -84,7 +84,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 - 根目录仅保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及子模块挂载点 `test/`）。
 - **单文件 ≤ 500 行（硬上限）**。接近上限就拆模块（当前最大文件：`RegistrationDialog.vue` 约 350 行、`client.py` 约 380 行、`relay_test.rs` 约 365 行；E2E 已拆为 `scripts/e2e/lib/*.mjs`）。
 - 新依赖须同步 `package.json`/`Cargo.toml`/`pyproject.toml` 与锁文件，并在文档注明（靶场 Flask 依赖在 `test/pyproject.toml` + `test/uv.lock`）。
-- 仓库已初始化 Git 并托管于 GitHub（私有仓库 `GitHubNull/chromeJSRPC`，默认分支 `main`）；不要重复 `git init`。
+- 仓库已初始化 Git 并托管于 GitHub（公开仓库 `GitHubNull/chromeJSRPC`，默认分支 `main`）；不要重复 `git init`。
 
 ## 3. 构建 / 测试命令与门禁
 
@@ -155,7 +155,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 ### 4.6 发版流水线与教程导出
 
 - `.github/workflows/release.yml`：仅响应 `push` `v*` 标签与 `workflow_dispatch`，顶层 `permissions: contents: read`（仅 `release` job 升为 `contents: write`）。
-- 私有子模块：两仓库均私有，`validate` 与 `build-range` 用 Repository Secret `SUBMODULE_TOKEN`（同时可读主仓与 `GitHubNull/chromeJSRPC-range` 的 PAT）做 `actions/checkout` 的 `token` + `submodules: recursive`；不依赖 git `insteadOf` 改写。
+- 子模块检出：两仓库均公开，`validate` 与 `build-range` 用 `token: ${{ secrets.SUBMODULE_TOKEN || github.token }}` + `submodules: recursive` 检出靶场；默认走公开匿名/内置 token 无需配置，若靶场改回私有再配 `SUBMODULE_TOKEN`；不依赖 git `insteadOf` 改写。
 - 版本门禁：`validate` 读取 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号并要求一致；tag 触发时额外校验严格 SemVer（剥离 `+build` 后比对，带 `-` 标记 prerelease），不一致直接失败。
 - relay 矩阵：`ubuntu-latest`、`windows-latest`、`macos-26`（arm64）、`macos-26-intel`（x86_64）；Linux 跑 `cargo test` 门禁，各平台编译后运行 `--help` 冒烟并分别打 `.tar.gz` / `.zip`。
 - 教程导出：`scripts/docs/build_tutorial.mjs` 以 `doc/usage/{quickstart,extension,relay,sdk}.md` + `doc/legal/disclaimer.md` 为单一来源，重写跨文档链接为 `#cN-...` 锚点，输出合成 Markdown 与内嵌 `tutorial.css` 的自包含 HTML；PDF 由 CI 安装 `fonts-noto-cjk` 后用预装 `google-chrome --headless=new --print-to-pdf` 生成。修改后必须跑 `actionlint`、提取 `run:` 块做 `bash -n` 与 `validate` 模拟，并在 `tmp/` 下本地实跑打包与 PDF 打印。
@@ -173,7 +173,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 9. **relay 超时后的迟到结果**：`take_pending` 已移除条目，迟到 `result` 会被忽略（`handle_text` 中 `None` 分支），不要当成错误。
 10. **严格 CSP / 文件页**：`file:///*` 需要用户在扩展详情里允许「允许访问文件网址」（Chrome 默认关闭），否则无法注入 file 页面；E2E 使用本地 HTTP 服务规避。
 11. **无头 Chrome 加载扩展**：需要 Chrome for Testing / Chromium（≥ 116）；用 Playwright `launchPersistentContext` + `--disable-extensions-except`/`--load-extension`；Playwright strict mode 下注意隐藏面板造成的重复 locator。
-12. **Git 仓库与子模块**：主仓库托管于私有仓库 `GitHubNull/chromeJSRPC`（`main`），`test/` 是指向 `GitHubNull/chromeJSRPC-range` 的 git 子模块。改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后先 `git submodule update --init`，并 `uv sync --project test` 准备靶场 Flask 依赖（只装 `test/.venv`）。
+12. **Git 仓库与子模块**：主仓库托管于公开仓库 `GitHubNull/chromeJSRPC`（`main`），`test/` 是指向公开仓库 `GitHubNull/chromeJSRPC-range` 的 git 子模块。改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后先 `git submodule update --init`，并 `uv sync --project test` 准备靶场 Flask 依赖（只装 `test/.venv`）。
 13. **靶场 CSP / 编码 / RSA 约定**：严格 CSP 仅对 `/strict` 以响应头下发（无 `unsafe-eval`），E2E 断言 path 成功、expression `INVALID_CODE`，不断言 CSP 报错文案；登录 cipher 不带 `enc:` 前缀（服务端解码裸 Base64）；订单 `amount` 只接受整数或字符串（保证 JS `String(amount)` 与 Python 复算一致）。确定性算法的固定向量同时写在 `test/README.md`、`test/static/js/range-crypto.js` 与 `scripts/e2e/range_expect.py`。`/vault` 的 RSA 用测试专用 2048 位密钥（JS BigInt + `crypto.getRandomValues` 随机 PS、Flask `pow(c,d,n)` 解密），密文随机不可复算，只断言 512 位十六进制/两次不同/后端解密结果；E2E 模拟断点挂载：先校验 `window` 无入口，再执行 `window.__jsrpcTarget = document.querySelector('#vault-app').__component`。
 14. **E2E 标签页状态**：`lib/tabs.mjs` 通过扩展控制台页的 `chrome.tabs.query/update` 摆好 `red` 活动、`yellow` 最新 `lastAccessed` 并轮询确认后才运行 `sdk_check.py`；不要用 `sleep` 或 Playwright `bringToFront` 猜测时序。17 条注册经 UI 弹窗创建约需 18s，属正常。
 15. **关卡内容与进度**：关卡正文含 HTML 片段（`<pre>` 内常有多行 Python），在 `levels_ch*.py` 里多行片段必须用三引号字符串；`levels_ch*.py` 接近 500 行时按章节拆分，不要合并进单个大文件。进度只依赖 `localStorage` 与 DOM 约定（`[data-progress-summary]`、`[data-progress-bar]`、`.level-card[data-level]`、`[data-chapter]`、`[data-chapter-progress]`、`[data-lab-toggle]`、`[data-progress-reset]`），改模板结构需同步 `progress.js` 与 `verifyLabs`。宽松页面可用内联样式；`/strict` 页面 CSP 无 `unsafe-eval` 且 `style-src 'self'`，模板不得出现内联脚本或 `style=` 属性。

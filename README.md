@@ -111,7 +111,7 @@ PY
 
 - 推送符合 SemVer 的 `v*` 标签（如 `v0.1.0`，须与三端及靶场四处版本号一致）即自动跑测试、编译打包并创建 GitHub Release；也可在 Actions 页手动 Run workflow 只构建产物（不创建 Release）。
 - 每次发布提供 **测试靶场 zip、扩展 zip、relay 四平台二进制（Linux / Windows / macOS arm64 / macOS x86_64）、Python SDK wheel + sdist、使用教程（Markdown / 自包含 HTML / PDF）及 `SHA256SUMS.txt`**。
-- 首次使用前需配置私有子模块凭据 `SUBMODULE_TOKEN`，详细发版步骤、解包用法与本地教程导出见 [doc/usage/release.md](doc/usage/release.md)。
+- 主仓库与靶场均为公开仓库，推标签或手动触发即可直接构建，无需额外凭据；详细发版步骤、解包用法与本地教程导出见 [doc/usage/release.md](doc/usage/release.md)。
 
 ## 一键端到端验收
 

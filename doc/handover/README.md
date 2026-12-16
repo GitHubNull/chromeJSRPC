@@ -8,10 +8,10 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 
 - GitHub 发布流水线：`.github/workflows/release.yml` 支持推 `v*` SemVer 标签自动构建并创建 GitHub Release，以及 `workflow_dispatch` 手动构建（仅存 Action artifacts）。产物含测试靶场 zip、扩展 zip、relay 四平台二进制（Linux x86_64 / Windows x86_64 / macOS arm64 / macOS x86_64）、Python SDK wheel+sdist、使用教程（md / 自包含 html / pdf）与 `SHA256SUMS.txt`。
 - 使用教程导出：`scripts/docs/build_tutorial.mjs` 以 `doc/usage/{quickstart,extension,relay,sdk}.md` + `doc/legal/disclaimer.md` 为单一来源，合成带封面/目录/章节锚点的 Markdown 与自包含 HTML；CI 安装 `fonts-noto-cjk` 后用预装 Chrome 无头打印 A4 PDF。
-- 待办（远端验证）：仓库尚未配置私有子模块凭据 secret `SUBMODULE_TOKEN`，远端 `workflow_dispatch` 与首个 `v0.1.0` 标签发版尚未执行（本地静态检查、模拟校验与解包冒烟均已通过）。
+- 开源与发版：主仓与靶场均已转为公开仓库（历史提交邮箱已统一重写为 GitHub noreply），工作流不再强制要求 `SUBMODULE_TOKEN`；远端 `workflow_dispatch` 全矩阵验证与首个 `v0.1.0` 标签发版进行中。
 
 - 调用链路：`Python SDK → HTTP(Bearer) → Rust relay → WebSocket → Chrome MV3 扩展 SW → chrome.scripting.executeScript(world=MAIN) → 页面函数`，结果原路返回。
-- 测试靶场：独立私有仓库 `GitHubNull/chromeJSRPC-range`（`main`），以 git 子模块挂在主仓库 `test/`（同一提交）；Flask 后端提供多页靶场与 JSON API（`/api/health`、`/api/login`、`/api/vault/login`、`/api/me`、`/api/orders`、`/api/records` 等），页面函数通过 `fetch` 与后端交互（加密登录、会话 Cookie、签名下单、闭包内 2048 位 RSA 加密登录）；`/vault` 进阶场景提供不挂 `window` 的闭包 RSA 函数，需断点挂载或 DOM 调试句柄接入。
+- 测试靶场：独立公开仓库 `GitHubNull/chromeJSRPC-range`（`main`），以 git 子模块挂在主仓库 `test/`（同一提交）；Flask 后端提供多页靶场与 JSON API（`/api/health`、`/api/login`、`/api/vault/login`、`/api/me`、`/api/orders`、`/api/records` 等），页面函数通过 `fetch` 与后端交互（加密登录、会话 Cookie、签名下单、闭包内 2048 位 RSA 加密登录）；`/vault` 进阶场景提供不挂 `window` 的闭包 RSA 函数，需断点挂载或 DOM 调试句柄接入。
 - 分级闯关：首页 `/` 是「关卡地图」（4 章 15 关、暖调高级编辑风视觉、本地通关进度与重置），每关 `/lab/01`…`/lab/15` 含任务简报、知识点、步骤、验收标准、折叠提示/参考解法与通关标记；原有场景页保留为「自由沙盒」。
 - 功能：
   - 函数注册（`path` 全局函数路径，无需 eval / `expression` 任意 JS 函数表达式，两模式并存）；
@@ -103,15 +103,15 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 
 ## 6. 注意事项与仓库现状备忘
 
-- **测试靶场子模块**：`test/` 指向独立私有仓库 `https://github.com/GitHubNull/chromeJSRPC-range.git`（`main`，仓库内含 Flask 后端与多页页面；主仓库 `.gitmodules` 与 gitlink 固定到具体提交）。修改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后执行 `git submodule update --init`，靶场依赖用 `uv sync --project test`（只建 `test/.venv`，不污染系统 Python）。
-- **Git 仓库**：已于 2026-12-16 初始化并推送到 GitHub 私有仓库 `GitHubNull/chromeJSRPC`（`main` 分支，首个提交为初始交付）；`tmp/`、`node_modules/`、`dist/`、`target/`、`.venv/` 等产物均已 gitignore；旧 `script/` 空目录已不存在。
+- **测试靶场子模块**：`test/` 指向独立公开仓库 `https://github.com/GitHubNull/chromeJSRPC-range.git`（`main`，仓库内含 Flask 后端与多页页面；主仓库 `.gitmodules` 与 gitlink 固定到具体提交）。修改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后执行 `git submodule update --init`，靶场依赖用 `uv sync --project test`（只建 `test/.venv`，不污染系统 Python）。
+- **Git 仓库**：已于 2026-12-16 初始化并推送到 GitHub 仓库 `GitHubNull/chromeJSRPC`（`main` 分支，首个提交为初始交付；转公开前已将两仓全部提交的作者/提交者邮箱重写为 GitHub noreply）；`tmp/`、`node_modules/`、`dist/`、`target/`、`.venv/` 等产物均已 gitignore；旧 `script/` 空目录已不存在。
 - **Python 依赖只在 `src/sdk/.venv`**（uv 管理），未向系统 Python 安装任何包。
 - **E2E 依赖**：`scripts/e2e/node_modules`（playwright-core）、`uv`、`src/sdk/.venv`、`test/.venv`（Flask）、Chrome for Testing/Chromium、已构建的 relay 二进制与扩展 `dist/`。
 - **`pnpm install` 提示 `Ignored build scripts: esbuild`**：当前不影响 vite/vitest；若构建报找不到 esbuild，执行 `pnpm approve-builds`。
 - **vite 构建有 app chunk >500kB 的提示**（PrimeVue + Aura 主题体积导致），仅为警告。
 - **协议改动必须三端同步**：`src/extension/src/shared/protocol.ts`、`src/relay/src/protocol.rs`、`src/sdk/chrome_jsrpc/{client,models,errors}.py` + 三端测试 + `doc/ai-guide/architecture.md` 与 usage 文档。
 - **单文件 ≤500 行硬上限**：新增代码接近上限时拆分模块。
-- **GitHub 发版流水线**：推 `v*` 标签前须同步 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号，并确认仓库 Settings → Secrets and variables → Actions 已配置 `SUBMODULE_TOKEN`（同时可读 `GitHubNull/chromeJSRPC` 与 `GitHubNull/chromeJSRPC-range` 的 PAT，Contents: Read）；只想构建测试包用 Actions 页 `workflow_dispatch`，不发 Release。私有仓库 macOS runner 10× 计费，单次全矩阵发布粗估 75–100 billed 分钟。
+- **GitHub 发版流水线**：推 `v*` 标签前须同步 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号；两仓均公开，子模块检出默认用 `secrets.SUBMODULE_TOKEN || github.token`，无需配置 secret（若靶场改回私有再配 `SUBMODULE_TOKEN`）；只想构建测试包用 Actions 页 `workflow_dispatch`，不发 Release。公开仓库标准 runner 免费；单次全矩阵发布约 75–100 分钟。
 
 ## 7. 后续建议（未做，非本期需求）
 
