@@ -104,6 +104,20 @@ export const REGISTRATIONS = [
     path: 'RangeTabs.identify',
     description: '非活动标签页按 lastAccessed 选择',
   },
+  {
+    name: 'vaultRsa',
+    mode: 'path',
+    pattern: 'http://127.0.0.1/vault*',
+    path: '__jsrpcTarget.rsaPassword',
+    description: '闭包 RSA 加密（需先挂载组件实例）',
+  },
+  {
+    name: 'vaultLogin',
+    mode: 'path',
+    pattern: 'http://127.0.0.1/vault*',
+    path: '__jsrpcTarget.submitLogin',
+    description: '闭包内读取表单并 POST /api/vault/login',
+  },
 ];
 
 export const EXPECTED_FUNCTIONS = REGISTRATIONS.map((reg) => reg.name);
@@ -159,6 +173,28 @@ export async function openScenarioPages(context, rangeUrl, log) {
   );
   if (!childReady) throw new Error('iframe 子 frame 未正确暴露 RangeFrame.childOnly');
 
+  pages.vault = await openPage(
+    context,
+    `${rangeUrl}/vault`,
+    () =>
+      typeof window.VaultCrypto === 'undefined' &&
+      typeof window.rsaPassword === 'undefined' &&
+      typeof window.__jsrpcTarget === 'undefined' &&
+      typeof window.__component === 'undefined' &&
+      typeof document.querySelector('#vault-app')?.__component?.rsaPassword === 'function' &&
+      typeof document.querySelector('#vault-app')?.__component?.submitLogin === 'function',
+    'vault',
+  );
+  await pages.vault.evaluate(() => {
+    window.__jsrpcTarget = document.querySelector('#vault-app').__component;
+  });
+  const vaultReady = await pages.vault.evaluate(
+    () =>
+      typeof window.__jsrpcTarget?.rsaPassword === 'function' &&
+      typeof window.__jsrpcTarget?.submitLogin === 'function',
+  );
+  if (!vaultReady) throw new Error('vault 组件实例挂载失败');
+
   for (const [slot, route] of [
     ['red', 'tabs-active'],
     ['blue', 'tabs-active'],
@@ -173,6 +209,6 @@ export async function openScenarioPages(context, rangeUrl, log) {
       `tab:${slot}`,
     );
   }
-  log('range pages loaded and preconditions verified (CSP blocked eval, iframe child-only, tabs)');
+  log('range pages loaded and preconditions verified (CSP blocked eval, iframe child-only, tabs, vault closure mounted)');
   return pages;
 }

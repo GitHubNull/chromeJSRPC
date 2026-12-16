@@ -112,6 +112,65 @@ for agent in client.agents():
 h = client.health()      # Health(status="ok", agents=1, version="0.1.0")
 ```
 
+## 常见任务示例
+
+### 调用真实页面的加密函数（含闭包函数）
+
+目标页面里的加密函数（例如登录页组件闭包中的 `rsaPassword`）通常需要先在页面里挂到全局（见 [extension.md](extension.md#在真实页面定位并注册函数含闭包场景)），再在扩展控制台注册为 path 函数，之后 SDK 调用就是普通的单条/批量：
+
+```python
+cipher = client.call("rsaPassword", "MyPassword123")     # 页面 rsaPassword(明文) 的返回值
+print(cipher)                                            # 如 512 位十六进制密文
+```
+
+### 批量：一次往返处理多条输入
+
+```python
+values = client.batch("rsaPassword", [["pass-1"], ["pass-2"], ["pass-3"]])
+for item, value in zip(["pass-1", "pass-2", "pass-3"], values):
+    print(item, "=>", value)
+```
+
+### 多行文本文件：一行一条输入，分批批量并输出结果文件
+
+文件每行一个输入值（如待加密的明文密码），按 `chunk_size` 分批调用并保持结果顺序；空行跳过，失败项写成 `ERROR <code>: <message>` 以保持行号对齐：
+
+```python
+import json
+from pathlib import Path
+from chrome_jsrpc import JsrpcClient, RemoteError
+
+def run_file(input_path: str, out_path: str | None = None,
+             function: str = "rsaPassword", chunk_size: int = 50) -> int:
+    lines = [line for line in Path(input_path).read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+    out = Path(out_path or (input_path + ".out"))
+    outputs, failed = [], 0
+    with JsrpcClient("http://127.0.0.1:8899", token="my-secret") as client:
+        try:
+            for start in range(0, len(lines), chunk_size):
+                chunk = lines[start:start + chunk_size]
+                outcomes = client.batch(function, [[v] for v in chunk], raise_on_error=False)
+                for outcome in outcomes:
+                    if outcome.ok:
+                        value = outcome.value
+                        outputs.append(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+                    else:
+                        failed += 1
+                        outputs.append(f"ERROR {outcome.error.code}: {outcome.error.message}")
+        except RemoteError as exc:                    # 整批级错误：NO_MATCHING_TAB / FUNCTION_NOT_FOUND / TIMEOUT ...
+            print(f"中止: {exc.code} (HTTP {exc.status_code}): {exc.message}")
+            return 1
+    out.write_text("\n".join(outputs) + "\n", encoding="utf-8")
+    print(f"完成: 成功 {len(outputs) - failed}, 失败 {failed}, 输出 {out}")
+    return 1 if failed else 0
+
+run_file("tmp/inputs.txt")                            # 输出 tmp/inputs.txt.out（每行一个结果）
+```
+
+- 空行与行尾换行符会被去掉，其余字符原样保留（需要去掉每行首尾空白时自行 `.strip()`）。
+- 建议按 `chunk_size` 分批而不是一次提交整个文件：一批共享一个 `timeout_ms`，某个页面函数耗时较长时拆小批更稳。
+- 单项失败不影响同批其它项（`raise_on_error=False`）；整批级失败（未匹配标签页、函数不在页面、超时等）抛 `RemoteError`，按错误码排查（如页面刷新后闭包挂载丢失会得到 `FUNCTION_NOT_FOUND`）。
+
 ## 异步客户端
 
 `AsyncJsrpcClient` 的构造参数与方法签名与同步版完全一致，方法均为协程：

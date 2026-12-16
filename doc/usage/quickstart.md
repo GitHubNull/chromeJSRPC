@@ -61,7 +61,9 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 浏览器打开：
 
 - <http://127.0.0.1:8787/login> —— 登录页，暴露 `AppCrypto`、`AppAuth`、`RangeValues` 等函数；表单会先加密密码再调用后端 `/api/login`（固定账户 `demo` / `range-pass`，可用于演示“与后端交互”的调用）；
-- <http://127.0.0.1:8787/> —— 目录页，列出全部页面（`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`）、函数、后端 API 与可直接照抄的注册示例。
+- <http://127.0.0.1:8787/> —— 目录页，列出全部页面（`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`、进阶 `/vault` 闭包 RSA 登录）、函数、后端 API 与可直接照抄的注册示例。
+
+真实页面里函数常藏在组件闭包中（不在 `window` 上），需要先在 DevTools 断点暂停时把组件实例挂到 `window` 再注册；URL 匹配模式写的是**当前标签页的 URL**而不是接口域名。这两点详见 [extension.md](extension.md#在真实页面定位并注册函数含闭包场景)。
 
 也可以换成你自己的目标网页：真实场景里这些函数通常是目标站点自己的加密 / 签名 / 编码逻辑（如 `window.AppCrypto.encrypt`），把下面的注册路径与 URL 匹配模式改成对应值即可。
 

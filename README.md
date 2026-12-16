@@ -112,7 +112,7 @@ PY
 node scripts/e2e/run_e2e.mjs
 ```
 
-脚本会启动真实 relay + 无头 Chrome（加载真实扩展）+ `test/` 测试靶场的 Flask 服务（`/login`、`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`）+ Python SDK，覆盖界面连接配置、15 条函数注册、path/expression/批量/单项失败/错误映射、与后端交互的登录与签名下单、序列化边界、严格 CSP、iframe 限制、超时、多标签页选择与异步客户端，并核对靶场后端记录；产物写入 `tmp/e2e/`（日志、`e2e-report.json`、界面截图）。靶场自身的页面、函数与 API 说明见 [`test/README.md`](test/README.md)。
+脚本会启动真实 relay + 无头 Chrome（加载真实扩展）+ `test/` 测试靶场的 Flask 服务（`/login`、`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`、进阶 `/vault` 闭包 RSA 登录）+ Python SDK，覆盖界面连接配置、17 条函数注册、path/expression/批量/单项失败/错误映射、与后端交互的登录与签名下单、闭包内 2048 位 RSA 加密与后端解密校验、序列化边界、严格 CSP、iframe 限制、超时、多标签页选择与异步客户端，并核对靶场后端记录；产物写入 `tmp/e2e/`（日志、`e2e-report.json`、界面截图）。靶场自身的页面、函数与 API 说明见 [`test/README.md`](test/README.md)。
 
 ## 已知限制（摘要）
 

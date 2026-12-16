@@ -81,11 +81,20 @@ async function assertBackendState(rangeUrl, sdkSteps, log) {
       throw new Error(`订单 ${orderId} 签名与 SDK 返回值不一致: ${found.signature} != ${signature}`);
     }
   }
+  const vaultWrongRes = await httpJson(`${rangeUrl}/api/vault/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'vault-user', cipher: sdkSteps.sync.vault.wrongCipher }),
+  });
+  if (vaultWrongRes.status !== 401 || vaultWrongRes.body.ok !== false) {
+    throw new Error(`靶场后端未拒绝错误 RSA 密文: ${JSON.stringify(vaultWrongRes)}`);
+  }
   const recordsRes = await httpJson(`${rangeUrl}/api/records`);
   if (
     recordsRes.status !== 200 ||
     recordsRes.body.ok !== true ||
-    !Array.isArray(recordsRes.body.logins)
+    !Array.isArray(recordsRes.body.logins) ||
+    !Array.isArray(recordsRes.body.vaultLogins)
   ) {
     throw new Error(`读取靶场 /api/records 失败: ${JSON.stringify(recordsRes)}`);
   }
@@ -96,12 +105,20 @@ async function assertBackendState(rangeUrl, sdkSteps, log) {
   if (!logins.some((item) => item.username === 'demo' && item.ok === false)) {
     throw new Error(`靶场后端缺少 demo 失败登录记录: ${JSON.stringify(logins)}`);
   }
+  const vaultLogins = recordsRes.body.vaultLogins;
+  if (!vaultLogins.some((item) => item.username === 'vault-user' && item.ok === true)) {
+    throw new Error(`靶场后端缺少 RSA 登录成功记录: ${JSON.stringify(vaultLogins)}`);
+  }
+  if (!vaultLogins.some((item) => item.username === 'vault-user' && item.ok === false)) {
+    throw new Error(`靶场后端缺少 RSA 登录失败记录: ${JSON.stringify(vaultLogins)}`);
+  }
   log(
-    `range backend recorded ${ordersRes.body.orders.length} orders and ${logins.length} login attempts`,
+    `range backend recorded ${ordersRes.body.orders.length} orders, ${logins.length} login attempts, ${vaultLogins.length} RSA login attempts`,
   );
   return {
     orderIds: ordersRes.body.orders.map((item) => item.orderId),
     loginAttempts: logins.length,
+    vaultLoginAttempts: vaultLogins.length,
   };
 }
 

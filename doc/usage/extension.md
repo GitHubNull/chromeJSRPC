@@ -82,6 +82,53 @@
 
 试跑同样会记入调用记录（来源为「试跑」）。试跑使用当前未保存的表单配置，不会写入注册表。
 
+## 在真实页面定位并注册函数（含闭包场景）
+
+远程调用只认「从 `globalThis` 出发能取到的函数」，所以注册前先确认目标函数在哪里：
+
+1. **定位函数**：在目标页 F12 → Sources，给触发加密的按钮处理器 / XHR 调用处下断点，暂停后看 Call Stack 里函数挂在哪个对象上（如 `window.AppCrypto.encrypt`）；也可以在 Console 直接探查 `typeof AppCrypto?.encrypt`。
+2. **判断是否全局可达**：`path` 模式会从 `globalThis` 按点分路径逐级取值并 `bind(parent)`，例如 `AppCrypto.encrypt`、`window.AppCrypto.encrypt`；`expression` 模式在页面全局作用域求值，也不能直接引用闭包变量。
+3. **闭包 / 组件实例方法**（真实站点常见）：代码形如
+
+   ```js
+   // 组件选项里的方法，依赖 this，不在 window 上
+   {
+     key: "getLoginData",
+     value: function () {
+       var e = this.rsaPassword(this.passwordNode.value());
+       var t = this.state.keepLogin;
+       return this.getCommonLoginData({ loginId: this.getLoginId(), password2: e, keepLogin: t });
+     }
+   }
+   ```
+
+   此时在**调试器暂停状态**的 Console 里执行 `typeof this.rsaPassword` 会得到 `'function'`，但 `this` 是当前暂停帧的组件实例，不是 `window`；直接注册 `this.rsaPassword` 或 `rsaPassword` 都会 `FUNCTION_NOT_FOUND`。正确做法是把它挂到全局：
+
+   ```js
+   // 暂停在 this.rsaPassword(...) 那一行时，在 Console 执行（任选其一）
+   window.__jsrpcTarget = this;                                  // 暴露组件实例
+   window.__jsrpcRsaPassword = this.rsaPassword.bind(this);      // 或只暴露绑定好的函数
+   // 若页面在 DOM 上有调试句柄（类似 Vue 的 __vue__），也可以：
+   // window.__jsrpcTarget = document.querySelector('#vault-app').__component;
+   ```
+
+   恢复运行后，按下面的配置注册（以组件方式为例）：
+
+   | 字段 | 值 |
+   | --- | --- |
+   | 函数名称 | `rsaPassword` |
+   | URL 匹配模式 | 目标页面地址的模式，如 `https://login.example.com/*` |
+   | 调用方式 | 全局函数路径 |
+   | 页面函数路径 | `__jsrpcTarget.rsaPassword`（只暴露函数时填 `__jsrpcRsaPassword`） |
+
+   `path` 模式会把父对象（`__jsrpcTarget`）作为 `this` 传入，方法内部的 `this.xxx` 保持可用，且不走 eval、严格 CSP 页面同样可用。若用表达式模式，等价写法是 `(pwd) => window.__jsrpcTarget.rsaPassword(pwd)`（需页面允许 `unsafe-eval`）。**刷新/跳转页面后挂载的全局引用会丢失**，需要重新挂载。
+
+**URL 匹配模式匹配的是「当前标签页的 URL」，不是页面 JS 请求的接口域名**：
+
+- 扩展按注册项的 URL 模式在 `chrome.tabs.query({})` 的结果里筛选标签页（活动标签页优先，其次 `lastAccessed` 最近），再向该标签页主 frame 注入执行器；页面函数里自己 `fetch('/api/...')` 或请求其它域名与匹配无关。
+- 例如页面地址是 `https://app.example.com/login`、页面内加密接口是 `https://api.other.com/encrypt`：URL 模式应写 `https://app.example.com/*` 或 `https://app.example.com/login*`，写成 `https://api.other.com/*` 会因没有匹配标签页而返回 `NO_MATCHING_TAB`（409）。
+- 端口不写进模式（匹配时忽略端口）；SPA 改路由后 URL 变化可能不再匹配，写宽一点（`https://app.example.com/*`）更稳；目标标签页需保持打开，且函数位于主 frame（iframe 内函数不支持）。
+
 ## 页签二：调用记录
 
 - 最多保留最近 **200** 条记录（超出后丢弃最旧的），存于 `chrome.storage.local` 的 `invokeLog`。
@@ -132,6 +179,7 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 - `/checkout`：`CheckoutCrypto.submitOrder`（页面内签名后 POST `/api/orders`，后端校验并记录订单）；
 - `/strict`：响应头严格 CSP（无 `unsafe-eval`）——用「试跑」对比 path（`StrictCrypto.tag` 成功）与 expression（`INVALID_CODE`）；
 - `/frame`：顶层 `RangeFrame.where()` 可用，iframe 子页独有的 `RangeFrame.childOnly()` 在顶层报 `FUNCTION_NOT_FOUND`（只注入主 frame）；
+- `/vault`（进阶）：`rsaPassword` 等函数藏在组件闭包里、不在 `window` 上，需要按上文「闭包 / 组件实例方法」的方式断点挂 `this`（或 `document.querySelector('#vault-app').__component`）后再注册；2048 位 RSA 加密后由 Flask 私钥解密校验，固定账户 `vault-user` / `Vault#2026`；
 - `/tabs-active`、`/tabs-order`：配合 `?slot=...` 多开标签页，验证活动标签页优先、`lastAccessed` 回退与 SDK 的 `tab_id` 覆盖。
 
 全链路自动验收见 `node scripts/e2e/run_e2e.mjs`（以靶场为目标页并核对后端记录）。
@@ -139,6 +187,8 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 ## 已知限制
 
 - 仅注入目标页**主 frame**，不支持 iframe 内函数。
+- 组件闭包 / 实例方法（如 Vue 的 `this.rsaPassword`）不在全局对象上，需先在 DevTools 断点暂停时挂到 `window`（或经页面 DOM 调试句柄接入）再注册；页面刷新/跳转后挂载失效，需要重新挂载。
+- URL 匹配模式匹配的是**当前标签页的 URL**，不是页面函数请求的接口域名；SPA 路由变化可能导致不再匹配。
 - `expression` 模式受目标页 CSP 限制（需要 `unsafe-eval`）；优先使用 `path` 模式。
 - 页面主线程被同步死循环阻塞时无法真正取消：relay 超时后返回 `TIMEOUT`，但页面脚本仍需等它自己结束（浏览器可能提示页面无响应）。
 - 批量在页面内顺序执行，单个超长任务会阻塞同批后续项，请自行控制批大小与耗时。

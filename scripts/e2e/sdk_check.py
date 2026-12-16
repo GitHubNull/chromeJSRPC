@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 
 from chrome_jsrpc import AsyncJsrpcClient, BatchError, JsrpcClient, RemoteError
@@ -40,6 +41,8 @@ EXPECTED_FUNCTIONS = (
     "frameChildOnly",
     "tabActive",
     "tabOrder",
+    "vaultRsa",
+    "vaultLogin",
 )
 
 MISSING_TAB_ID = 999_999_999
@@ -154,6 +157,23 @@ def check_sync(base_url: str, token: str, tab_blue: int) -> dict:
             "signature": sig1,
         }, order1
 
+        vault_cipher = client.call("vaultRsa", "Vault#2026")
+        assert isinstance(vault_cipher, str) and re.fullmatch(r"[0-9a-f]{512}", vault_cipher), vault_cipher
+        vault_cipher_again = client.call("vaultRsa", "Vault#2026")
+        assert (
+            isinstance(vault_cipher_again, str)
+            and re.fullmatch(r"[0-9a-f]{512}", vault_cipher_again)
+            and vault_cipher_again != vault_cipher
+        ), "RSA PKCS#1 v1.5 padding should be random"
+        vault_wrong_cipher = client.call("vaultRsa", "wrong-pass")
+        assert isinstance(vault_wrong_cipher, str) and len(vault_wrong_cipher) == 512, vault_wrong_cipher
+        vault_batch = client.batch("vaultRsa", [["Vault#2026"], ["batch-pass"]])
+        assert len(vault_batch) == 2 and all(
+            isinstance(item, str) and re.fullmatch(r"[0-9a-f]{512}", item) for item in vault_batch
+        ), vault_batch
+        vault_login = client.call("vaultLogin")
+        assert vault_login == {"status": 200, "ok": True, "user": "vault-user"}, vault_login
+
         expect_remote_error(lambda: client.call("noSuchFunction"), "FUNCTION_NOT_FOUND", 404)
 
         return {
@@ -165,6 +185,13 @@ def check_sync(base_url: str, token: str, tab_blue: int) -> dict:
             "batch_count": len(values),
             "outcomes": [o.ok for o in outcomes],
             "orders": {"ord-e2e-1": sig1},
+            "vault": {
+                "cipher": vault_cipher,
+                "wrongCipher": vault_wrong_cipher,
+                "cipherLength": len(vault_cipher),
+                "batchCount": len(vault_batch),
+                "login": vault_login,
+            },
         }
 
 
