@@ -67,7 +67,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 - 根目录仅保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及非本项目创建的空目录 `script/`、`test/`——保持原样）。
 - **单文件 ≤ 500 行（硬上限）**。接近上限就拆模块（当前最大文件：`RegistrationDialog.vue` 约 350 行、`client.py` 约 380 行、`relay_test.rs` 约 365 行）。
 - 新依赖须同步 `package.json`/`Cargo.toml`/`pyproject.toml` 与锁文件，并在文档注明。
-- 不执行 `git init`（除非用户要求）。
+- 仓库已初始化 Git 并托管于 GitHub（私有仓库 `GitHubNull/chromeJSRPC`，默认分支 `main`）；不要重复 `git init`。
 
 ## 3. 构建 / 测试命令与门禁
 
@@ -143,7 +143,7 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 9. **relay 超时后的迟到结果**：`take_pending` 已移除条目，迟到 `result` 会被忽略（`handle_text` 中 `None` 分支），不要当成错误。
 10. **严格 CSP / 文件页**：`file:///*` 需要用户在扩展详情里允许「允许访问文件网址」（Chrome 默认关闭），否则无法注入 file 页面；E2E 使用本地 HTTP 服务规避。
 11. **无头 Chrome 加载扩展**：需要 Chrome for Testing / Chromium（≥ 116）；用 Playwright `launchPersistentContext` + `--disable-extensions-except`/`--load-extension`；Playwright strict mode 下注意隐藏面板造成的重复 locator。
-12. **本仓库没有 git 仓库**（用户要求不 `git init`）；不要依赖 git 命令做回滚/对比。
+12. **Git 仓库**：已于 2026-12-16 初始化并推送至私有仓库 `GitHubNull/chromeJSRPC`（`main` 分支）；后续改动按正常 PR/提交习惯管理。
 
 ## 6. 文档同步清单
 

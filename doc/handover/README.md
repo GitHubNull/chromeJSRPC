@@ -83,7 +83,7 @@ cd src/relay && ./target/release/jsrpc-relay --listen 127.0.0.1:8899 --token my-
 ## 6. 注意事项与仓库现状备忘
 
 - **非本项目创建的空目录 `script/` 与 `test/`**：仓库根已存在（非本轮创建），按用户要求未使用、未删除，保持原样。
-- **无 git 仓库**：用户要求不 `git init`；当前工作区没有版本控制，回滚需依靠文件备份。
+- **Git 仓库**：已于 2026-12-16 初始化并推送到 GitHub 私有仓库 `GitHubNull/chromeJSRPC`（`main` 分支，首个提交为初始交付）；`tmp/`、`node_modules/`、`dist/`、`target/`、`.venv/` 等产物均已 gitignore。
 - **Python 依赖只在 `src/sdk/.venv`**（uv 管理），未向系统 Python 安装任何包。
 - **E2E 依赖**：`scripts/e2e/node_modules`（playwright-core）、`uv`、`src/sdk/.venv`、Chrome for Testing/Chromium、已构建的 relay 二进制与扩展 `dist/`。
 - **`pnpm install` 提示 `Ignored build scripts: esbuild`**：当前不影响 vite/vitest；若构建报找不到 esbuild，执行 `pnpm approve-builds`。

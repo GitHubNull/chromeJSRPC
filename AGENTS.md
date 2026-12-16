@@ -12,7 +12,7 @@
 - **临时文件、日志、浏览器 profile、scratch 一律放 `tmp/`**（已 gitignore，仅保留 `.gitkeep`）。
 - **文档放 `doc/` 下并按语义分子目录**：`doc/usage/`（使用教程）、`doc/ai-guide/`（AI 开发维护规范与架构）、`doc/handover/`（交接）、`doc/legal/`（法律声明）；根目录只保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`。
 - **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`）。仓库根目录已存在两个**空目录 `script/` 与 `test/`**（非本项目创建），不要往里面放东西，也不要删除。
-- 不执行 `git init`（除非用户明确要求）；不改动无关的既有文件。
+- 仓库已初始化 Git 并托管于 GitHub（`GitHubNull/chromeJSRPC`，私有，默认分支 `main`）；不要重复 `git init`；不改动无关的既有文件。
 
 ## 验证门禁（改完必须跑）
 
