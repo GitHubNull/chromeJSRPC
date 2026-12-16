@@ -223,7 +223,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: src/sdk/uv.lock
@@ -264,7 +264,7 @@ jobs:
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
           submodules: recursive
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: test/uv.lock
