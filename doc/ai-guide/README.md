@@ -59,7 +59,10 @@ scripts/
 ├── e2e/lib/tabs.mjs           chrome.tabs 查询/激活与标签页状态准备（active、lastAccessed）
 ├── e2e/sdk_check.py           SDK 验收断言（由 run_e2e.mjs 通过 uv run 调起，含后端交互/边界）
 ├── e2e/range_expect.py        靶场确定性算法与期望值的 Python 复算
-└── icons/generate_icons.py    纯标准库生成扩展 PNG 图标
+├── icons/generate_icons.py    纯标准库生成扩展 PNG 图标
+└── docs/                      使用教程导出（package.json 仅依赖 marked；build_tutorial.mjs + tutorial.css）
+
+.github/workflows/release.yml  GitHub 自动编译打包发布流水线（tag v* 自动发版；workflow_dispatch 仅构建 artifacts）
 
 test/                          git 子模块 GitHubNull/chromeJSRPC-range：Flask 测试靶场（分级闯关 + 自由沙盒）
 ├── server.py                  Flask 页面路由（含 /lab/<n>、404）+ JSON API + session + 内存记录 + 仅 /strict 的 CSP 响应头
@@ -94,6 +97,8 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 | 扩展构建 | `cd src/extension && pnpm build` | `dist/` 含 `manifest.json`、`app.html`、`background.js`、`icons/`、`assets/` |
 | SDK | `cd src/sdk && uv sync && uv run pytest` | 25 passed |
 | 全链路 E2E | 仓库根 `node scripts/e2e/run_e2e.mjs`（前置：`git submodule update --init` 与 `uv sync --project test`） | 日志出现 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `ok: true`（含靶场后端记录断言） |
+| 使用教程导出 | `npm --prefix scripts/docs ci && node scripts/docs/build_tutorial.mjs --out tmp/tutorial` | 生成 `chrome-jsrpc-tutorial-<ver>.{md,html}` 与 `manifest.json`，HTML/Markdown 内部锚点均可解析；CI 另用无头 Chrome 打印 PDF |
+| 发布工作流静态检查 | `actionlint .github/workflows/release.yml` | 0 error / 0 warning（actionlint 二进制可放 `tmp/tools/`） |
 
 环境注意：
 
@@ -146,6 +151,14 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 - `sdk_check.py` 通过 `uv run --project src/sdk` 运行，期望值来自同目录 `range_expect.py`：health/agents（17 个函数）、会话流程（`authMe` 未登录→`authLogin` 成功→`authMe` 命中 Cookie→错密码 401）、单条/50 项批量、`rangeCheckedDiv` 局部失败与 `BatchError`、`rangeRejectAsync` PAGE_ERROR、`rangeSerialize` 各边界（undefined/func/symbol→null、bigint→字符串、mixed、unicode、circular→PAGE_SERIALIZATION）、严格 CSP（strictTag 成功、strictExpr INVALID_CODE）、iframe（frameWhere=top、frameChildOnly FUNCTION_NOT_FOUND）、标签页（默认 red、`tab_id` blue、不存在的 tab_id TAB_NOT_FOUND、tabOrder=yellow）、超时（`rangeDelay` + `timeout_ms=300` → TIMEOUT 504 后恢复正常）、`checkoutSubmit` 签名下单、`vaultRsa`（512 位十六进制、随机填充两次不同、批量 2 项）、`vaultLogin`（后端返回 `{status:200,ok:true,user:"vault-user"}`）、未注册函数 404、异步客户端（单条/批量/下单/局部失败）。
 - SDK 验收后 `run_e2e.mjs` 直接请求靶场 `GET /api/orders` 与 `GET /api/records`，并用 SDK 返回的错误 RSA 密文 POST `/api/vault/login`（期望 401）：核对两笔订单（`ord-e2e-1`、`ord-e2e-2`）及签名与 SDK 返回值一致、登录尝试含 demo 成功与失败各一次、`vaultLogins` 含 `vault-user` 成功与失败各一次；再断言调用记录 UI 含 `rangeEncrypt` 并截图。失败时把 `tmp/e2e/relay.log` 与 `tmp/e2e/range.log` 尾部打进日志。
 - 改 UI 文案/结构时需同步 `lib/browser.mjs` 的选择器（`getByRole('tab', { name: /.../ })`、`#reg-name` 等）。PrimeVue `Tabs` 会保留非激活面板在 DOM 中，定位表格内容要用 `.p-datatable-tbody:visible` 或 `:visible` 限定，避免 strict mode 冲突。
+
+### 4.6 发版流水线与教程导出
+
+- `.github/workflows/release.yml`：仅响应 `push` `v*` 标签与 `workflow_dispatch`，顶层 `permissions: contents: read`（仅 `release` job 升为 `contents: write`）。
+- 私有子模块：两仓库均私有，`validate` 与 `build-range` 用 Repository Secret `SUBMODULE_TOKEN`（同时可读主仓与 `GitHubNull/chromeJSRPC-range` 的 PAT）做 `actions/checkout` 的 `token` + `submodules: recursive`；不依赖 git `insteadOf` 改写。
+- 版本门禁：`validate` 读取 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号并要求一致；tag 触发时额外校验严格 SemVer（剥离 `+build` 后比对，带 `-` 标记 prerelease），不一致直接失败。
+- relay 矩阵：`ubuntu-latest`、`windows-latest`、`macos-26`（arm64）、`macos-26-intel`（x86_64）；Linux 跑 `cargo test` 门禁，各平台编译后运行 `--help` 冒烟并分别打 `.tar.gz` / `.zip`。
+- 教程导出：`scripts/docs/build_tutorial.mjs` 以 `doc/usage/{quickstart,extension,relay,sdk}.md` + `doc/legal/disclaimer.md` 为单一来源，重写跨文档链接为 `#cN-...` 锚点，输出合成 Markdown 与内嵌 `tutorial.css` 的自包含 HTML；PDF 由 CI 安装 `fonts-noto-cjk` 后用预装 `google-chrome --headless=new --print-to-pdf` 生成。修改后必须跑 `actionlint`、提取 `run:` 块做 `bash -n` 与 `validate` 模拟，并在 `tmp/` 下本地实跑打包与 PDF 打印。
 
 ## 5. 常见坑（务必知道）
 

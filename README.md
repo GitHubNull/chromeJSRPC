@@ -96,6 +96,7 @@ PY
   - [扩展使用说明（安装、界面、注册模式、试跑、限制）](doc/usage/extension.md)
   - [Relay 部署与接口说明（参数、鉴权、API、TLS 反代、错误码）](doc/usage/relay.md)
   - [Python SDK 使用说明（同步/异步、批量语义、异常处理）](doc/usage/sdk.md)
+  - [自动编译打包与发布说明（GitHub Actions、产物下载与解包用法、教程导出）](doc/usage/release.md)
 - 开发与维护（AI / 贡献者）
   - [AI 开发维护规范与常见坑](doc/ai-guide/README.md)
   - [架构与协议规范（HTTP / WebSocket / 执行器细节）](doc/ai-guide/architecture.md)
@@ -103,6 +104,14 @@ PY
 - 法律
   - [法律免责声明](doc/legal/disclaimer.md)
   - [MIT 开源协议](LICENSE)
+
+## 发布与下载
+
+仓库内置 GitHub Actions 流水线（[`.github/workflows/release.yml`](.github/workflows/release.yml)）：
+
+- 推送符合 SemVer 的 `v*` 标签（如 `v0.1.0`，须与三端及靶场四处版本号一致）即自动跑测试、编译打包并创建 GitHub Release；也可在 Actions 页手动 Run workflow 只构建产物（不创建 Release）。
+- 每次发布提供 **测试靶场 zip、扩展 zip、relay 四平台二进制（Linux / Windows / macOS arm64 / macOS x86_64）、Python SDK wheel + sdist、使用教程（Markdown / 自包含 HTML / PDF）及 `SHA256SUMS.txt`**。
+- 首次使用前需配置私有子模块凭据 `SUBMODULE_TOKEN`，详细发版步骤、解包用法与本地教程导出见 [doc/usage/release.md](doc/usage/release.md)。
 
 ## 一键端到端验收
 

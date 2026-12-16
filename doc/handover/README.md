@@ -1,10 +1,14 @@
 # 任务交接文档（handover）
 
-> 更新时间：2026-12-16（新增测试靶场子模块 + E2E 改用靶场）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
+> 更新时间：2026-12-16（新增 GitHub Actions 自动编译打包发布流水线 + 使用教程 md/html/pdf 导出）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
 
 ## 1. 当前现状
 
 chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chrome MV3 扩展 / Rust relay / Python SDK）、全链路 E2E、测试靶场与全部文档均已完成，全部门禁通过。
+
+- GitHub 发布流水线：`.github/workflows/release.yml` 支持推 `v*` SemVer 标签自动构建并创建 GitHub Release，以及 `workflow_dispatch` 手动构建（仅存 Action artifacts）。产物含测试靶场 zip、扩展 zip、relay 四平台二进制（Linux x86_64 / Windows x86_64 / macOS arm64 / macOS x86_64）、Python SDK wheel+sdist、使用教程（md / 自包含 html / pdf）与 `SHA256SUMS.txt`。
+- 使用教程导出：`scripts/docs/build_tutorial.mjs` 以 `doc/usage/{quickstart,extension,relay,sdk}.md` + `doc/legal/disclaimer.md` 为单一来源，合成带封面/目录/章节锚点的 Markdown 与自包含 HTML；CI 安装 `fonts-noto-cjk` 后用预装 Chrome 无头打印 A4 PDF。
+- 待办（远端验证）：仓库尚未配置私有子模块凭据 secret `SUBMODULE_TOKEN`，远端 `workflow_dispatch` 与首个 `v0.1.0` 标签发版尚未执行（本地静态检查、模拟校验与解包冒烟均已通过）。
 
 - 调用链路：`Python SDK → HTTP(Bearer) → Rust relay → WebSocket → Chrome MV3 扩展 SW → chrome.scripting.executeScript(world=MAIN) → 页面函数`，结果原路返回。
 - 测试靶场：独立私有仓库 `GitHubNull/chromeJSRPC-range`（`main`），以 git 子模块挂在主仓库 `test/`（同一提交）；Flask 后端提供多页靶场与 JSON API（`/api/health`、`/api/login`、`/api/vault/login`、`/api/me`、`/api/orders`、`/api/records` 等），页面函数通过 `fetch` 与后端交互（加密登录、会话 Cookie、签名下单、闭包内 2048 位 RSA 加密登录）；`/vault` 进阶场景提供不挂 `window` 的闭包 RSA 函数，需断点挂载或 DOM 调试句柄接入。
@@ -27,8 +31,10 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | `test/` | git 子模块 `GitHubNull/chromeJSRPC-range`：Flask 靶场（`server.py`、`levels*.py` 15 关内容、`templates/`、`static/`、`pyproject.toml`、`uv.lock`、`README.md`）、本地 `.venv/`（未入库） |
 | `scripts/e2e/` | `run_e2e.mjs`、`sdk_check.py`、`range_expect.py`、`lib/{harness,browser,scenario,tabs}.mjs`、`package.json`（`playwright-core`） |
 | `scripts/icons/generate_icons.py` | 扩展 16/48/128 图标生成脚本（纯标准库） |
+| `scripts/docs/` | 使用教程导出：`build_tutorial.mjs`、`tutorial.css`、`package.json`（`marked`） |
+| `.github/workflows/release.yml` | GitHub Actions 发布流水线：validate → relay 四平台 / 扩展 / SDK / 靶场 / 教程并行构建 → Release 汇总 |
 | 根目录 | `README.md`、`AGENTS.md`、`LICENSE`（MIT）、`.gitignore`、`.gitmodules` |
-| `doc/usage/` | `quickstart.md`、`extension.md`、`relay.md`、`sdk.md` |
+| `doc/usage/` | `quickstart.md`、`extension.md`、`relay.md`、`sdk.md`、`release.md` |
 | `doc/ai-guide/` | `README.md`（规范/门禁/坑/修改指引）、`architecture.md`（协议与内部设计事实来源） |
 | `doc/legal/` | `disclaimer.md`（法律免责声明） |
 | `doc/handover/` | 本文件 |
@@ -46,6 +52,10 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | SDK 测试 | `cd src/sdk && uv sync && uv run pytest` | 25 passed（同步 16 + 异步 9），无警告 |
 | 靶场依赖/冒烟 | `uv sync --project test`；启动 `uv run --project test python test/server.py` | Flask 3.1.3 装入 `test/.venv`；`/api/health`、各页面 200、`/strict` 带 CSP 响应头、登录/会话/订单/记录与 `/api/vault/login` RSA 解密（对 512 位密文 Flask test_client 校验成功/错误密文 401）冒烟通过 |
 | 全链路 E2E | 仓库根 `node scripts/e2e/run_e2e.mjs` | 输出 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `ok: true` |
+| 发布工作流静态检查 | `actionlint .github/workflows/release.yml`（v1.7.12）+ PyYAML 提取 20 个 bash `run:` 块 `bash -n` + 模拟 push/dispatch 实跑 `validate` | 全部通过：合法 tag / `+build` 通过，版本不一致与 `v01.0.0` 前导零正确拒绝 |
+| 打包脚本本地实跑 | 扩展 zip（469K，`manifest.json` 在根）、SDK `uv build`（whl 6.2K + sdist 19K）、靶场 zip（78K）解包到 `tmp/` 后 `uv sync` 启动 | `/api/health` 返回 `{"service":"chromeJSRPC-range","status":"ok"}` |
+| 使用教程导出与排版 | `node scripts/docs/build_tutorial.mjs --out tmp/tutorial` + 本机 Chrome for Testing 156 无头打印 PDF | 生成 md（53K）/ 自包含 html（77K）/ A4 PDF（28 页，2.2M）；HTML 51 个链接、67 个唯一 id 与 MD 46 个唯一链接锚点全部命中；目视抽查封面、单页目录、表格/代码页与免责声明分页正常 |
+| 远端 Actions 运行 | `workflow_dispatch` 与 `v0.1.0` 标签发版 | **未执行**：需先配置 `SUBMODULE_TOKEN` 并获用户确认提交/推送 |
 
 E2E 最近一次通过时的 report 摘要：Service Worker `chrome-extension://<id>/background.js`；页面前置 `StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、4 个 tabs 页识别正确、`/vault` 无全局入口后经 `#vault-app.__component` 挂载；分级关卡校验通过（`/lab/01`…`/lab/15` 全部 200、`/lab/16` 为 404，关卡地图 15 卡 4 章，`/lab/01` 标记通关后首页进度 `已完成 1 / 15`、第 1 章 `1 / 5`、卡片已完成态，重置进度回 0，代码块生成语言标签/行号/语法高亮 token/复制按钮）；17 条注册（`/login*` 8、`/checkout*` 1、`/strict` 2、`/frame` 2、`/tabs-active*` 1、`/tabs-order*` 1、`/vault*` 2）；SDK `health {status:"ok",agents:1,version:"0.1.0"}`；单条 `"enc:Mj82NjUmMWs="`、异步 `"async:5LiW55WMLW9r"`、50 项批量、局部失败 `[true,false,true]`、序列化边界、严格 CSP 的 `INVALID_CODE`、iframe 的 `FUNCTION_NOT_FOUND`、超时 `TIMEOUT/504`、标签页 red/blue/yellow、`ord-e2e-1`/`ord-e2e-2` 签名一致、`vaultRsa` 512 位十六进制随机密文（两次不同、批量 2 项）、`vaultLogin` `{status:200,ok:true,user:"vault-user"}`；靶场后端记录 2 笔订单、2 次登录尝试（demo 成功 + 失败各一）、2 次 RSA 登录尝试（vault-user 成功 + 失败各一）；调用记录 UI 10 行含 `rangeEncrypt`。截图 `tmp/e2e/ui-registrations.png`、`tmp/e2e/ui-logs.png` 已核对。
 
@@ -101,6 +111,7 @@ uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 - **vite 构建有 app chunk >500kB 的提示**（PrimeVue + Aura 主题体积导致），仅为警告。
 - **协议改动必须三端同步**：`src/extension/src/shared/protocol.ts`、`src/relay/src/protocol.rs`、`src/sdk/chrome_jsrpc/{client,models,errors}.py` + 三端测试 + `doc/ai-guide/architecture.md` 与 usage 文档。
 - **单文件 ≤500 行硬上限**：新增代码接近上限时拆分模块。
+- **GitHub 发版流水线**：推 `v*` 标签前须同步 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号，并确认仓库 Settings → Secrets and variables → Actions 已配置 `SUBMODULE_TOKEN`（同时可读 `GitHubNull/chromeJSRPC` 与 `GitHubNull/chromeJSRPC-range` 的 PAT，Contents: Read）；只想构建测试包用 Actions 页 `workflow_dispatch`，不发 Release。私有仓库 macOS runner 10× 计费，单次全矩阵发布粗估 75–100 billed 分钟。
 
 ## 7. 后续建议（未做，非本期需求）
 

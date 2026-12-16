@@ -11,7 +11,7 @@
 - **所有源码在 `src/` 下**，按端语义化为三个目录：`src/extension/`（Chrome MV3 扩展）、`src/relay/`（Rust 转发服务）、`src/sdk/`（Python SDK）。不要把源码放到仓库根或其它位置。
 - **临时文件、日志、浏览器 profile、scratch 一律放 `tmp/`**（已 gitignore，仅保留 `.gitkeep`）。
 - **文档放 `doc/` 下并按语义分子目录**：`doc/usage/`（使用教程）、`doc/ai-guide/`（AI 开发维护规范与架构）、`doc/handover/`（交接）、`doc/legal/`（法律声明）；根目录只保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及 git 子模块挂载点 `test/`）。
-- **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`）。
+- **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`、`scripts/docs/` 使用教程 md/html 导出）。
 - **`test/` 是测试靶场的 git 子模块**（独立私有仓库 `GitHubNull/chromeJSRPC-range`，Flask 后端 + 4 章 15 关分级闯关 + 自由沙盒，见子模块内 `README.md`）。不要把主仓库源码/文档放进去，也不要删除该目录；克隆主仓库后先 `git submodule update --init`。修改靶场须在 `test/` 子仓库内单独提交并推送，再在主仓库提交新的 gitlink（普通构建使用固定提交，不跟随远端最新）。
 - 仓库已初始化 Git 并托管于 GitHub（`GitHubNull/chromeJSRPC`，私有，默认分支 `main`）；不要重复 `git init`；不改动无关的既有文件。
 
@@ -48,6 +48,7 @@
 - relay 路由与状态：`src/relay/src/state.rs`；HTTP 接口：`src/relay/src/http.rs`；WS：`src/relay/src/agent_ws.rs`；错误码：`src/relay/src/error.rs`。
 - SDK 客户端：`src/sdk/chrome_jsrpc/client.py`；异常：`errors.py`；模型：`models.py`。
 - 测试靶场（Flask 页面/接口/页面函数/分级关卡，`test/` 子模块）：`server.py`、`levels*.py`（15 关内容）、`templates/`、`static/js/`；新增/修改靶场函数、接口或关卡时同步 `test/README.md`、`scripts/e2e/lib/scenario.mjs`、`scripts/e2e/sdk_check.py`、`scripts/e2e/range_expect.py`。
+- GitHub 自动编译打包发布流水线：`.github/workflows/release.yml`（推 `v*` SemVer 标签自动发布；`workflow_dispatch` 仅构建 artifacts）；使用教程导出：`scripts/docs/build_tutorial.mjs`（md + 自包含 HTML，CI 用 Chrome 无头打印 PDF）；详见 `doc/usage/release.md`。发版前须同步 `src/relay/Cargo.toml`、`src/extension/package.json`、`src/sdk/pyproject.toml`、`test/pyproject.toml` 四处版本号并与标签一致，且仓库需配置私有子模块凭据 secret `SUBMODULE_TOKEN`。
 
 ## 收尾要求
 
