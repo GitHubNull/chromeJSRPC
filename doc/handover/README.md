@@ -1,6 +1,6 @@
 # 任务交接文档（handover）
 
-> 更新时间：2026-12-17（新增 `scripts/promo/` 宣传物料纯代码流水线，并已发布到 B站 视频/专栏与抖音视频/图文）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
+> 更新时间：2026-12-17（新增 `scripts/promo/` 宣传物料纯代码流水线，并已发布到 B站 视频/专栏与抖音视频/图文；主仓与靶场 README 顶部新增宣传横幅）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
 
 ## 1. 当前现状
 
@@ -29,11 +29,11 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | `src/extension/` | MV3 扩展源码、单测（4 文件 41 例）、`dist/` 构建产物 |
 | `src/relay/` | Rust 服务源码、集成测试（15 例）、`target/release/jsrpc-relay` |
 | `src/sdk/` | Python SDK 源码、单测（25 例）、`uv.lock`、`.venv/`（本地产物） |
-| `test/` | git 子模块 `GitHubNull/chromeJSRPC-range`：Flask 靶场（`server.py`、`levels*.py` 15 关内容、`templates/`、`static/`、`pyproject.toml`、`uv.lock`、`README.md`）、本地 `.venv/`（未入库） |
+| `test/` | git 子模块 `GitHubNull/chromeJSRPC-range`：Flask 靶场（`server.py`、`levels*.py` 15 关内容、`templates/`、`static/`、`assets/readme-banner.png`、`pyproject.toml`、`uv.lock`、`README.md`）、本地 `.venv/`（未入库） |
 | `scripts/e2e/` | `run_e2e.mjs`、`sdk_check.py`、`range_expect.py`、`lib/{harness,browser,scenario,tabs}.mjs`、`package.json`（`playwright-core`） |
 | `scripts/icons/generate_icons.py` | 扩展 16/48/128 图标生成脚本（纯标准库） |
 | `scripts/docs/` | 使用教程导出：`build_tutorial.mjs`、`tutorial.css`、`package.json`（`marked`） |
-| `scripts/promo/` | 宣传物料纯代码流水线：`run_all.mjs`、`capture/`、`audio/`（`script.mjs` 旁白单一来源、`tts_libtv.mjs`、`bgm.mjs`、`build_audio.mjs`）、`video/`（确定性时间轴舞台 + 分镜 + `render.mjs`）、`article/`（`article.md`、`arch.svg`、`build_article.mjs`、`publish_bili.mjs` B站专栏发布）、`cards/`（7 张 3:4 图文卡片 + `build_cards.mjs`）、`lib/`（静态服务器与路径）、`README.md` |
+| `scripts/promo/` | 宣传物料纯代码流水线：`run_all.mjs`、`capture/`、`audio/`（`script.mjs` 旁白单一来源、`tts_libtv.mjs`、`bgm.mjs`、`build_audio.mjs`）、`video/`（确定性时间轴舞台 + 分镜 + `render.mjs`）、`article/`（`article.md`、`arch.svg`、`build_article.mjs`、`publish_bili.mjs` B站专栏发布）、`cards/`（7 张 3:4 图文卡片 + `build_cards.mjs`）、`range/banner.mjs`（靶场 README 横幅）、`lib/`（静态服务器与路径）、`README.md` |
 | `tmp/promo/` | 宣传物料产物（已 gitignore）：`video/chromeJSRPC-promo-16x9.mp4`、`chromeJSRPC-promo-9x16.mp4`、`cover-16x9.png`、`cover-9x16.png`、`article/article.html|md|assets/`、`cards/card-01…07.png` + `caption.txt`、`audio/`（时间轴、SRT、混音、旁白缓存）、`assets/`（真实截图与 SDK 输出）、`tts/`（libtv 画布绑定）、`logs/` |
 | `.github/workflows/release.yml` | GitHub Actions 发布流水线：validate → relay 四平台 / 扩展 / SDK / 靶场 / 教程并行构建 → Release 汇总 |
 | 根目录 | `README.md`、`AGENTS.md`、`LICENSE`（MIT）、`.gitignore`、`.gitmodules` |
@@ -41,6 +41,7 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | `doc/ai-guide/` | `README.md`（规范/门禁/坑/修改指引）、`architecture.md`（协议与内部设计事实来源） |
 | `doc/legal/` | `disclaimer.md`（法律免责声明） |
 | `doc/handover/` | 本文件 |
+| `doc/assets/` | `readme-banner.png`（主仓 README 顶部宣传横幅，复用 16:9 封面） |
 | `tmp/e2e/` | E2E 产物：`e2e-report.json`、`e2e.log`、`relay.log`、`range.log`、`ui-registrations.png`、`ui-logs.png`、`chrome-profile/`（已 gitignore） |
 
 ## 3. 已验证清单（本轮实测结果）

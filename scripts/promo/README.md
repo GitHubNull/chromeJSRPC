@@ -36,9 +36,12 @@ scripts/promo/
 │   ├── article.md         文章正文（B站专栏可直接粘贴）
 │   ├── arch.svg           架构图（暖调编辑风 SVG）
 │   ├── article.css + build_article.mjs  → 自包含 HTML + 图片拷贝
-└── cards/
-    ├── cards.html + cards.css  7 张 3:4 图文卡片
-    └── build_cards.mjs     Playwright 逐张截图 + caption.txt
+│   └── publish_bili.mjs   B站专栏发布（渲染代码/表格图 + 上传配图 + 建草稿/发布）
+├── cards/
+│   ├── cards.html + cards.css  7 张 3:4 图文卡片
+│   └── build_cards.mjs     Playwright 逐张截图 + caption.txt
+└── range/
+    └── banner.mjs          靶场仓库 README 暖调横幅（1920×600，输出 tmp/promo/range/range-banner.png）
 ```
 
 ## 运行
@@ -119,3 +122,9 @@ node article/publish_bili.mjs --publish
 2. 「发布图文」上传 `cards/card-01…07.png`（默认首图即封面），标题 ≤20 字，简介同上。
 3. 注意：`creator.douyin.com` 的 ace 编辑器忽略 Playwright 键盘事件，写描述用
    `el.focus() + document.execCommand('insertText', false, text)` 一次性写入，操作前先在全新上传页确认干净状态。
+
+## README 横幅
+
+- 主仓：`doc/assets/readme-banner.png`（复用 16:9 宣传封面 `tmp/promo/video/cover-16x9.png`）
+- 靶场（`test/` 子模块）：`test/assets/readme-banner.png`，由 `node range/banner.mjs` 渲染到
+  `tmp/promo/range/range-banner.png` 后拷贝入靶场仓库

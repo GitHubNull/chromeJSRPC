@@ -1,3 +1,5 @@
+![chromeJSRPC 宣传横幅](doc/assets/readme-banner.png)
+
 # chromeJSRPC
 
 远程调用目标 PC 浏览器网页里已有 JS 函数的工具套件，面向**加密 / 编码类函数的远程单条与批量调用**（例如把目标网页里的 AES 加密、签名、Base64/URL 编码逻辑通过一个 HTTP 接口暴露给调用方）。
@@ -40,12 +42,13 @@ chromeJSRPC/
 │   ├── usage/                # 使用教程：quickstart / extension / relay / sdk
 │   ├── ai-guide/             # 给 AI 的开发维护规范与协议架构说明
 │   ├── handover/             # 任务交接文档（现状、验收、限制、后续）
-│   └── legal/                # 法律免责声明
+│   ├── legal/                # 法律免责声明
+│   └── assets/               # README 宣传横幅等静态图片
 ├── scripts/
 │   ├── e2e/                  # 端到端验收脚本（playwright-core）+ 靶场断言（lib/、sdk_check.py、range_expect.py）
 │   ├── icons/                # 扩展图标生成脚本（纯标准库 PNG 生成）
 │   ├── docs/                 # 使用教程导出（md + 自包含 HTML / PDF）
-│   └── promo/                # 宣传物料纯代码流水线：真栈截图采集、横竖版视频、文章、抖音图文卡片（产物在 tmp/promo/）
+│   └── promo/                # 宣传物料纯代码流水线：真栈截图采集、横竖版视频、文章、抖音图文卡片、README 横幅（产物在 tmp/promo/）
 ├── test/                     # 测试靶场 git 子模块（GitHubNull/chromeJSRPC-range）：Flask 后端 + 多页靶场
 └── tmp/                      # 临时文件：e2e 日志 / Chrome profile / scratch（已 gitignore）
 ```
