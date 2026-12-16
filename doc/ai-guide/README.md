@@ -65,7 +65,7 @@ test/                          git 子模块 GitHubNull/chromeJSRPC-range：Flas
 ├── server.py                  Flask 页面路由 + JSON API + session + 内存记录 + 仅 /strict 的 CSP 响应头
 ├── templates/                 index/login/checkout/strict/frame/frame-child/tabs
 ├── static/js/                 range-crypto.js（确定性编码）、app.js（AppCrypto/AppAuth/RangeValues）等
-├── static/style.css
+├── static/{style,base,components,pages}.css  样式入口（@import 聚合）与分文件（各 ≤500 行）
 ├── pyproject.toml / uv.lock   Flask 依赖（uv 管理，venv 建在 test/.venv）
 └── README.md                  靶场使用说明、函数/API 目录、固定向量与 E2E 契约
 
