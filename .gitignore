@@ -1,0 +1,23 @@
+# temp / scratch (keep directory only)
+tmp/*
+!tmp/.gitkeep
+
+# node / vite
+node_modules/
+dist/
+*.local
+
+# rust
+target/
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.ruff_cache/
+
+# misc
+*.log
+.DS_Store

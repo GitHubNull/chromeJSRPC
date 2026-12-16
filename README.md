@@ -1,0 +1,122 @@
+# chromeJSRPC
+
+远程调用目标 PC 浏览器网页里已有 JS 函数的工具套件，面向**加密 / 编码类函数的远程单条与批量调用**（例如把目标网页里的 AES 加密、签名、Base64/URL 编码逻辑通过一个 HTTP 接口暴露给调用方）。
+
+> 仅限**已授权的测试目标与合法用途**，使用前请阅读 [法律免责声明](doc/legal/disclaimer.md)。
+
+## 调用链
+
+```
+调用方 (Python SDK)
+   │  HTTP  POST /api/v1/call   (Bearer token, JSON: args 单条 / items 批量)
+   ▼
+Rust 转发服务 (jsrpc-relay)
+   │  WebSocket  /ws/agent?token=..&agent_id=..&name=..&version=..
+   ▼
+Chrome MV3 扩展 (chromeJSRPC Bridge)
+   │  chrome.scripting.executeScript({ world: 'MAIN' })
+   ▼
+目标页面 JS 上下文 (window.AppCrypto.encrypt ...)
+```
+
+- **批量一次往返**：一批数据在一次 HTTP 请求中发给 relay，扩展在页面内按顺序逐项执行，结果一次性返回（`items: [[arg...], ...]`）。
+- **两种注册方式**：
+  - `path`（全局函数路径，如 `AppCrypto.encrypt`）：按点分路径取值并调用，**不需要 eval**，兼容严格 CSP 页面，方法会保留 `this` 绑定；
+  - `expression`（JS 函数表达式，如 `async (data, key) => window.AppCrypto.encrypt(data, key)`）：灵活，可写组合逻辑，但要求目标页允许 `unsafe-eval`。
+- **调用方与 relay / 浏览器可以不在同一台机器**：relay 是唯一对外入口；扩展主动向外连 relay，不需要开放入站端口。
+
+## 目录结构
+
+```
+chromeJSRPC/
+├── README.md                 # 本文件：项目说明与导航
+├── AGENTS.md                 # AI 代理协作入口（必读规则）
+├── LICENSE                   # MIT 开源协议
+├── src/
+│   ├── extension/            # 端一：Chrome MV3 插件（TypeScript + Vue3 + Vite + PrimeVue 4.x）
+│   ├── relay/                # 端二：Rust 转发服务（Cargo 工程 jsrpc-relay，axum + tokio）
+│   └── sdk/                  # 端三：Python SDK（包名 chrome_jsrpc，uv 管理，httpx）
+├── doc/
+│   ├── usage/                # 使用教程：quickstart / extension / relay / sdk
+│   ├── ai-guide/             # 给 AI 的开发维护规范与协议架构说明
+│   ├── handover/             # 任务交接文档（现状、验收、限制、后续）
+│   └── legal/                # 法律免责声明
+├── scripts/
+│   ├── e2e/                  # 端到端验收脚本（playwright-core）+ 演示目标页 fixture
+│   └── icons/                # 扩展图标生成脚本（纯标准库 PNG 生成）
+└── tmp/                      # 临时文件：e2e 日志 / Chrome profile / scratch（已 gitignore）
+```
+
+## 快速开始（5 分钟）
+
+```bash
+# 1) 构建并启动 relay（会打印监听地址；--token 省略时自动生成并打印）
+cd src/relay && cargo build --release
+./target/release/jsrpc-relay --listen 0.0.0.0:8899 --token my-secret
+
+# 2) 构建 Chrome 扩展，产物在 src/extension/dist
+cd src/extension && pnpm install && pnpm build
+# 打开 chrome://extensions → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择 src/extension/dist
+
+# 3) 在 Chrome 里打开目标网页（例如含 window.AppCrypto.encrypt 的页面），
+#    点击工具栏上的 chromeJSRPC 图标打开控制台：
+#    - 「连接设置」：Relay 地址填 ws://127.0.0.1:8899/ws/agent，Token 填 my-secret，保存并重连
+#    - 「函数注册」→ 新增注册：名称 aesEncrypt，方式「全局函数路径」，路径 AppCrypto.encrypt，URL 匹配 https://target.example.com/*
+
+# 4) 安装并使用 Python SDK
+cd src/sdk && uv sync
+uv run python - <<'PY'
+from chrome_jsrpc import JsrpcClient
+
+with JsrpcClient("http://127.0.0.1:8899", token="my-secret") as client:
+    print(client.call("aesEncrypt", "hello", "key"))                    # 单条
+    print(client.batch("aesEncrypt", [["a", "key"], ["b", "key"]]))     # 批量，一次往返
+PY
+```
+
+更完整的步骤（含目标页示例代码、原理说明与排错）见 [doc/usage/quickstart.md](doc/usage/quickstart.md)。
+
+## 三端简介
+
+| 端 | 目录 | 技术栈 | 职责 |
+| --- | --- | --- | --- |
+| Chrome 扩展 | `src/extension/` | TypeScript、Vue 3、Vite 6、PrimeVue 4 | 控制台 UI、注册表、连接 relay、在目标页 MAIN world 执行函数并回传结果 |
+| 转发服务 | `src/relay/` | Rust、axum 0.8、tokio | 鉴权、Agent 路由、单条/批量调用转发、超时与错误码映射 |
+| Python SDK | `src/sdk/` | Python ≥3.10、httpx | 同步/异步客户端：`call` / `batch` / `agents` / `health` |
+
+## 文档导航
+
+- 使用教程
+  - [快速开始（全链路 5 分钟跑通）](doc/usage/quickstart.md)
+  - [扩展使用说明（安装、界面、注册模式、试跑、限制）](doc/usage/extension.md)
+  - [Relay 部署与接口说明（参数、鉴权、API、TLS 反代、错误码）](doc/usage/relay.md)
+  - [Python SDK 使用说明（同步/异步、批量语义、异常处理）](doc/usage/sdk.md)
+- 开发与维护（AI / 贡献者）
+  - [AI 开发维护规范与常见坑](doc/ai-guide/README.md)
+  - [架构与协议规范（HTTP / WebSocket / 执行器细节）](doc/ai-guide/architecture.md)
+  - [任务交接文档](doc/handover/README.md)
+- 法律
+  - [法律免责声明](doc/legal/disclaimer.md)
+  - [MIT 开源协议](LICENSE)
+
+## 一键端到端验收
+
+```bash
+# 前置：已构建 relay（cargo build --release）与扩展（pnpm build），本机有 Chrome for Testing / Chromium
+node scripts/e2e/run_e2e.mjs
+```
+
+脚本会启动真实 relay + 无头 Chrome（加载真实扩展）+ 本地演示目标页 + Python SDK，覆盖界面连接配置、三种函数注册、单条/批量/单项失败/错误映射与异步客户端，产物写入 `tmp/e2e/`（日志、`e2e-report.json`、界面截图）。
+
+## 已知限制（摘要）
+
+- 仅注入目标页主 frame（不处理 iframe）。
+- `expression` 模式依赖目标页允许 `unsafe-eval`；`path` 模式无此限制。
+- 页面主线程被同步死循环阻塞时无法真正取消，只能由 relay 超时返回 `TIMEOUT`。
+- 参数与返回值走 JSON 序列化；单次请求/批量受体积限制（relay 默认 64MB 请求体上限，建议大任务自行分批）。
+- relay 不终结 TLS：公网部署需前置反向代理（HTTPS + WebSocket upgrade），扩展使用 `wss://`。
+- 扩展要求 Chrome/Chromium ≥ 116（MV3 + `world: 'MAIN'`）。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE)。使用本项目即表示你已阅读并同意 [法律免责声明](doc/legal/disclaimer.md)。

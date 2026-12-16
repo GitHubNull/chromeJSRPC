@@ -1,0 +1,51 @@
+# AGENTS.md —— AI 代理协作入口
+
+本文件写给接手本仓库的 AI 代理。**动手前请先读**：
+
+1. [doc/ai-guide/README.md](doc/ai-guide/README.md) —— 目录规范、代码入口地图、构建/测试门禁、修改指引、常见坑；
+2. [doc/ai-guide/architecture.md](doc/ai-guide/architecture.md) —— 完整协议规范（HTTP API、WebSocket 消息、错误码、注册模型、页面执行器、时序）；
+3. [doc/handover/README.md](doc/handover/README.md) —— 当前现状、已验证清单、重验步骤、已知限制与后续建议。
+
+## 目录规范（必须遵守）
+
+- **所有源码在 `src/` 下**，按端语义化为三个目录：`src/extension/`（Chrome MV3 扩展）、`src/relay/`（Rust 转发服务）、`src/sdk/`（Python SDK）。不要把源码放到仓库根或其它位置。
+- **临时文件、日志、浏览器 profile、scratch 一律放 `tmp/`**（已 gitignore，仅保留 `.gitkeep`）。
+- **文档放 `doc/` 下并按语义分子目录**：`doc/usage/`（使用教程）、`doc/ai-guide/`（AI 开发维护规范与架构）、`doc/handover/`（交接）、`doc/legal/`（法律声明）；根目录只保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`。
+- **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`）。仓库根目录已存在两个**空目录 `script/` 与 `test/`**（非本项目创建），不要往里面放东西，也不要删除。
+- 不执行 `git init`（除非用户明确要求）；不改动无关的既有文件。
+
+## 验证门禁（改完必须跑）
+
+| 端 | 命令（在对应目录执行） | 通过标准 |
+| --- | --- | --- |
+| relay (`src/relay`) | `cargo test` 与 `cargo build --release` | 15 个集成测试全绿，生成 `target/release/jsrpc-relay` |
+| extension (`src/extension`) | `pnpm typecheck` → `pnpm test` → `pnpm build` | vue-tsc 无错、41 个 vitest 用例全绿、`dist/` 含 `manifest.json` / `app.html` / `background.js` / `icons/` |
+| SDK (`src/sdk`) | `uv sync` → `uv run pytest` | 25 个用例全绿（虚拟环境只建在 `src/sdk/.venv`，不要往系统 Python 装包） |
+| 全链路 E2E（仓库根） | `node scripts/e2e/run_e2e.mjs` | 输出 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `"ok": true` |
+
+补充说明：
+
+- 某些网络环境需要代理才能拉取 Rust crates：在命令前加 `https_proxy=http://127.0.0.1:7890`（按本机实际代理为准），不改仓库配置。
+- E2E 需要能加载未打包扩展的 Chromium / Chrome for Testing（脚本优先发现 `~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`，也可用 `E2E_CHROME` 指定）。品牌版 Google Chrome ≥137 已移除 `--load-extension` 支持，不要指望它。
+- 改协议（`src/extension/src/shared/protocol.ts`、`src/relay/src/protocol.rs`、SDK `models.py/client.py`）时三端与 `doc/ai-guide/architecture.md`、`doc/usage/*` 必须同步，并补测试。
+
+## 硬性约束
+
+- **单文件 ≤ 500 行（硬上限）**：超限就拆分模块，不豁免。
+- **对话与产品 UI、文档默认中文**；代码标识符用英文。
+- **不写"简化版"**：按规格完整实现，不要用占位/TODO/降级方案糊弄。
+- 代码注释默认不写；只在"为什么"不显然时写一行（如框架怪癖、隐藏约束）。
+- 不得向用户真实桌面注入合成键鼠；浏览器验收优先无头独立 profile（E2E 已如此做）。
+- 不提交 `tmp/`、`node_modules/`、`dist/`、`target/`、`.venv/` 等产物；不把密钥/Token 写进仓库。
+
+## 常见修改入口
+
+- 新增/修改页面执行逻辑：`src/extension/src/background/page-runner.ts`（必须自包含，不能引用外部模块）；调度/选标签页/超时/日志：`src/extension/src/background/dispatcher.ts`。
+- 连接/重连/心跳/hello：`src/extension/src/background/ws-client.ts`；后台监听器：`src/extension/src/background/index.ts`。
+- 扩展 UI：`src/extension/src/App.vue` + `src/ui/components/*.vue`；样式：`src/ui/styles.css`。
+- relay 路由与状态：`src/relay/src/state.rs`；HTTP 接口：`src/relay/src/http.rs`；WS：`src/relay/src/agent_ws.rs`；错误码：`src/relay/src/error.rs`。
+- SDK 客户端：`src/sdk/chrome_jsrpc/client.py`；异常：`errors.py`；模型：`models.py`。
+
+## 收尾要求
+
+完成一轮任务后：跑完对应门禁 → 更新 `doc/handover/README.md`（现状/已验证/待办）与受影响的 usage/ai-guide 文档 → 在回复里如实报告已做/未做范围与验证结果。
