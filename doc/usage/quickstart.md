@@ -48,38 +48,22 @@ pnpm build
 2. 点击「加载已解压的扩展程序」，选择 `src/extension/dist` 目录；
 3. 建议在工具栏扩展菜单里把 **chromeJSRPC Bridge** 固定出来。
 
-## 第 3 步：打开一个目标网页
+## 第 3 步：启动测试靶场（或任意目标网页）
 
-新建任意本地 HTML 文件（例如 `tmp/demo-target.html`），用 Chrome 打开（地址栏 `file:///.../tmp/demo-target.html`，或放到任意本地/内网 HTTP 服务里）：
+仓库根 `test/` 是自带的测试靶场（git 子模块，Flask 后端 + 多页页面，函数/API 目录与预期结果见 `test/README.md`）。初始化子模块并同步依赖后启动：
 
-```html
-<!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Demo Target</title></head>
-<body>
-  <h1>Demo Target</h1>
-  <script>
-    window.DemoCrypto = {
-      prefix: 'enc:',
-      // 同步“加密”：演示 path 模式保留 this 绑定
-      encrypt(data, key) {
-        var text = String(data) + '|' + String(key);
-        var bytes = '';
-        for (var i = 0; i < text.length; i += 1) bytes += String.fromCharCode(text.charCodeAt(i) ^ 0x5a);
-        return this.prefix + btoa(bytes);
-      },
-      // 异步“编码”：演示 expression 模式 + Promise
-      async encodeAsync(data) {
-        await new Promise(function (r) { setTimeout(r, 5); });
-        return 'async:' + btoa(unescape(encodeURIComponent(String(data))));
-      }
-    };
-  </script>
-</body>
-</html>
+```bash
+git submodule update --init
+uv sync --project test        # Flask 依赖只装进 test/.venv；首次拉包需网络
+uv run --project test python test/server.py --host 127.0.0.1 --port 8787
 ```
 
-真实场景里，这些函数通常是目标站点自己的加密 / 签名 / 编码逻辑（如 `window.AppCrypto.encrypt`）。
+浏览器打开：
+
+- <http://127.0.0.1:8787/login> —— 登录页，暴露 `AppCrypto`、`AppAuth`、`RangeValues` 等函数；表单会先加密密码再调用后端 `/api/login`（固定账户 `demo` / `range-pass`，可用于演示“与后端交互”的调用）；
+- <http://127.0.0.1:8787/> —— 目录页，列出全部页面（`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`）、函数、后端 API 与可直接照抄的注册示例。
+
+也可以换成你自己的目标网页：真实场景里这些函数通常是目标站点自己的加密 / 签名 / 编码逻辑（如 `window.AppCrypto.encrypt`），把下面的注册路径与 URL 匹配模式改成对应值即可。
 
 ## 第 4 步：在扩展控制台完成连接与注册
 
@@ -96,19 +80,26 @@ pnpm build
 
 注册一个 path 模式函数：
 
-- 函数名称：`demoEncrypt`
-- 目标页面 URL 匹配模式：`<all_urls>`（也可精准填 `file:///*` 或 `https://example.com/*`）
+- 函数名称：`rangeEncrypt`
+- 目标页面 URL 匹配模式：`http://127.0.0.1/login*`（匹配测试靶场登录页；Chrome match pattern 忽略端口）
 - 调用方式：**全局函数路径**
-- 页面函数路径：`DemoCrypto.encrypt`
+- 页面函数路径：`AppCrypto.encrypt`
 
 再注册一个 expression 模式函数：
 
-- 函数名称：`demoEncodeAsync`
-- URL 匹配模式：`<all_urls>`
+- 函数名称：`rangeEncryptAsync`
+- URL 匹配模式：`http://127.0.0.1/login*`
 - 调用方式：**JS 函数表达式**
-- JS 函数表达式：`async (data) => window.DemoCrypto.encodeAsync(data)`
+- JS 函数表达式：`async (data) => window.AppCrypto.encodeAsync(data)`
 
-保存前可以在弹窗底部「试跑」区域选择目标标签页、填参数 `["hello"]` 点击「试跑」，确认页面函数可正常执行（试跑不经过 relay，直接在当前配置的页面上执行，也会记录到调用记录）。
+如要体验“与后端交互”的调用，再注册一个 path 模式函数：
+
+- 函数名称：`authLogin`
+- URL 匹配模式：`http://127.0.0.1/login*`
+- 调用方式：**全局函数路径**
+- 页面函数路径：`AppAuth.login`（加密密码后 POST `/api/login`，返回 `{status, ...body}`）
+
+保存前可以在弹窗底部「试跑」区域选择目标标签页、填参数 `["hello", "k1"]` 点击「试跑」，确认页面函数可正常执行（试跑不经过 relay，直接在当前配置的页面上执行，也会记录到调用记录）。
 
 ## 第 5 步：用 Python SDK 调用
 
@@ -123,11 +114,14 @@ with JsrpcClient("http://127.0.0.1:8899", token="my-secret") as client:
     print(client.agents())
 
     # 单条调用：位置参数即页面函数的实参
-    print(client.call("demoEncrypt", "hello", "k1"))
+    print(client.call("rangeEncrypt", "hello", "k1"))        # → enc:Mj82NjUmMWs=
+
+    # 后端交互：页面函数加密密码并 POST /api/login，返回 {status, ...body}
+    print(client.call("authLogin", "demo", "range-pass"))    # → {'status': 200, 'ok': True, 'user': 'demo'}
 
     # 批量调用：一次 HTTP 往返，页面内逐项顺序执行
     pairs = [(f"item-{i}", "key") for i in range(100)]
-    values = client.batch("demoEncrypt", [[d, k] for d, k in pairs])
+    values = client.batch("rangeEncrypt", [[d, k] for d, k in pairs])
     print(len(values), values[0], values[-1])
 PY
 ```
@@ -160,7 +154,7 @@ export JSRPC_TOKEN=my-secret
 
 ## 一键端到端验收（可选）
 
-完成上面构建后，仓库自带一套全链路验收脚本（真实 relay + 真实 Chrome 扩展 + 演示目标页 + Python SDK，无需手动操作）：
+完成上面构建后，仓库自带一套全链路验收脚本（真实 relay + 真实 Chrome 扩展 + `test/` 靶场 Flask 服务 + Python SDK，无需手动操作；前置：`git submodule update --init` 与 `uv sync --project test`）：
 
 ```bash
 # 仓库根目录执行；需要本机有能加载未打包扩展的 Chromium / Chrome for Testing

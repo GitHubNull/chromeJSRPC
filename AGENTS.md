@@ -10,8 +10,9 @@
 
 - **所有源码在 `src/` 下**，按端语义化为三个目录：`src/extension/`（Chrome MV3 扩展）、`src/relay/`（Rust 转发服务）、`src/sdk/`（Python SDK）。不要把源码放到仓库根或其它位置。
 - **临时文件、日志、浏览器 profile、scratch 一律放 `tmp/`**（已 gitignore，仅保留 `.gitkeep`）。
-- **文档放 `doc/` 下并按语义分子目录**：`doc/usage/`（使用教程）、`doc/ai-guide/`（AI 开发维护规范与架构）、`doc/handover/`（交接）、`doc/legal/`（法律声明）；根目录只保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`。
-- **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`）。仓库根目录已存在两个**空目录 `script/` 与 `test/`**（非本项目创建），不要往里面放东西，也不要删除。
+- **文档放 `doc/` 下并按语义分子目录**：`doc/usage/`（使用教程）、`doc/ai-guide/`（AI 开发维护规范与架构）、`doc/handover/`（交接）、`doc/legal/`（法律声明）；根目录只保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及 git 子模块挂载点 `test/`）。
+- **脚本放 `scripts/`**（`scripts/e2e/`、`scripts/icons/`）。
+- **`test/` 是测试靶场的 git 子模块**（独立私有仓库 `GitHubNull/chromeJSRPC-range`，Flask 后端 + 多页靶场，见子模块内 `README.md`）。不要把主仓库源码/文档放进去，也不要删除该目录；克隆主仓库后先 `git submodule update --init`。修改靶场须在 `test/` 子仓库内单独提交并推送，再在主仓库提交新的 gitlink（普通构建使用固定提交，不跟随远端最新）。
 - 仓库已初始化 Git 并托管于 GitHub（`GitHubNull/chromeJSRPC`，私有，默认分支 `main`）；不要重复 `git init`；不改动无关的既有文件。
 
 ## 验证门禁（改完必须跑）
@@ -21,12 +22,13 @@
 | relay (`src/relay`) | `cargo test` 与 `cargo build --release` | 15 个集成测试全绿，生成 `target/release/jsrpc-relay` |
 | extension (`src/extension`) | `pnpm typecheck` → `pnpm test` → `pnpm build` | vue-tsc 无错、41 个 vitest 用例全绿、`dist/` 含 `manifest.json` / `app.html` / `background.js` / `icons/` |
 | SDK (`src/sdk`) | `uv sync` → `uv run pytest` | 25 个用例全绿（虚拟环境只建在 `src/sdk/.venv`，不要往系统 Python 装包） |
-| 全链路 E2E（仓库根） | `node scripts/e2e/run_e2e.mjs` | 输出 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `"ok": true` |
+| 全链路 E2E（仓库根） | `node scripts/e2e/run_e2e.mjs` | 输出 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `"ok": true`（以 `test/` 靶场为被测目标页与 Flask 后端） |
 
 补充说明：
 
 - 某些网络环境需要代理才能拉取 Rust crates：在命令前加 `https_proxy=http://127.0.0.1:7890`（按本机实际代理为准），不改仓库配置。
 - E2E 需要能加载未打包扩展的 Chromium / Chrome for Testing（脚本优先发现 `~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`，也可用 `E2E_CHROME` 指定）。品牌版 Google Chrome ≥137 已移除 `--load-extension` 支持，不要指望它。
+- E2E 需要 `test/` 子模块已初始化（`git submodule update --init`）且靶场 Flask 依赖已同步（`uv sync --project test`；虚拟环境只建在 `test/.venv`，首次拉包需要时同样加代理环境变量）。
 - 改协议（`src/extension/src/shared/protocol.ts`、`src/relay/src/protocol.rs`、SDK `models.py/client.py`）时三端与 `doc/ai-guide/architecture.md`、`doc/usage/*` 必须同步，并补测试。
 
 ## 硬性约束
@@ -45,6 +47,7 @@
 - 扩展 UI：`src/extension/src/App.vue` + `src/ui/components/*.vue`；样式：`src/ui/styles.css`。
 - relay 路由与状态：`src/relay/src/state.rs`；HTTP 接口：`src/relay/src/http.rs`；WS：`src/relay/src/agent_ws.rs`；错误码：`src/relay/src/error.rs`。
 - SDK 客户端：`src/sdk/chrome_jsrpc/client.py`；异常：`errors.py`；模型：`models.py`。
+- 测试靶场（Flask 页面/接口/页面函数，`test/` 子模块）：`server.py`、`templates/`、`static/js/`；新增/修改靶场函数或接口时同步 `test/README.md`、`scripts/e2e/lib/scenario.mjs`、`scripts/e2e/sdk_check.py`、`scripts/e2e/range_expect.py`。
 
 ## 收尾要求
 

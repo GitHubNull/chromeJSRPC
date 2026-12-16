@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "End-to-end verification: real relay + real Chrome extension + target page + Python SDK",
+  "description": "End-to-end verification: real relay + Flask test range (test/ submodule) + real Chrome extension + Python SDK",
   "scripts": {
     "e2e": "node run_e2e.mjs"
   },

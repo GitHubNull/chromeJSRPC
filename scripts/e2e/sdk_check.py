@@ -1,67 +1,93 @@
 """SDK acceptance checks run by scripts/e2e/run_e2e.mjs against the real stack.
 
 Usage:
-  uv run --project src/sdk python scripts/e2e/sdk_check.py --url http://127.0.0.1:PORT --token TOKEN
+  uv run --project src/sdk python scripts/e2e/sdk_check.py \
+      --url http://127.0.0.1:PORT --token TOKEN --tab-blue TAB_ID
 
-Covers: health, agents, single call (path + expression mode), batch ordering,
-per-item failure isolation, BatchError, RemoteError mapping, AsyncJsrpcClient.
+Covers: health/agents, backend session + orders through page functions, path +
+expression modes, batch ordering, per-item failure isolation, serialization
+edges, strict CSP, iframe limitation, timeout, multi-tab selection, async client.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import base64
 import json
 import sys
-import urllib.parse
 
-from chrome_jsrpc import (
-    AsyncJsrpcClient,
-    BatchError,
-    JsrpcClient,
-    RemoteError,
+from chrome_jsrpc import AsyncJsrpcClient, BatchError, JsrpcClient, RemoteError
+from range_expect import (
+    expected_encode_async,
+    expected_encrypt,
+    expected_order_signature,
+    expected_strict_tag,
 )
 
+EXPECTED_FUNCTIONS = (
+    "rangeEncrypt",
+    "rangeEncryptAsync",
+    "rangeCheckedDiv",
+    "rangeRejectAsync",
+    "rangeDelay",
+    "rangeSerialize",
+    "authLogin",
+    "authMe",
+    "checkoutSubmit",
+    "strictTag",
+    "strictExpr",
+    "frameWhere",
+    "frameChildOnly",
+    "tabActive",
+    "tabOrder",
+)
 
-def js_encode_uri_component(text: str) -> str:
-    """Mirror JS encodeURIComponent for the characters our fixture uses."""
-    return urllib.parse.quote(text, safe="-_.!~*'()")
+MISSING_TAB_ID = 999_999_999
 
 
-def expected_encrypt(data: str, key: str) -> str:
-    text = js_encode_uri_component(data) + "|" + js_encode_uri_component(key)
-    raw = bytes((ord(ch) ^ 0x5A) for ch in text)
-    return "enc:" + base64.b64encode(raw).decode("ascii")
+def expect_remote_error(fn, code: str, status: int, message_part: str | None = None) -> RemoteError:
+    try:
+        fn()
+    except RemoteError as exc:
+        assert exc.code == code, exc
+        assert exc.status_code == status, exc
+        if message_part is not None:
+            assert message_part in exc.message, exc
+        return exc
+    raise AssertionError(f"expected RemoteError {code}/{status}")
 
 
-def expected_encode_async(data: str) -> str:
-    return "async:" + base64.b64encode(data.encode("utf-8")).decode("ascii")
-
-
-def check_sync(base_url: str, token: str) -> dict:
+def check_sync(base_url: str, token: str, tab_blue: int) -> dict:
     with JsrpcClient(base_url, token=token) as client:
         health = client.health()
         assert health.status == "ok", health
         assert health.agents >= 1, health
 
         agents = client.agents()
-        assert len(agents) >= 1, agents
         names = {fn.name for agent in agents for fn in agent.functions}
-        for expected in ("demoEncrypt", "demoEncodeAsync", "demoCheckedDiv"):
-            assert expected in names, f"missing function {expected} in {sorted(names)}"
+        missing = [name for name in EXPECTED_FUNCTIONS if name not in names]
+        assert not missing, f"missing registered functions: {missing}"
 
-        single = client.call("demoEncrypt", "hello", "k1")
+        me_before = client.call("authMe")
+        assert me_before == {"status": 200, "ok": True, "user": None}, me_before
+        login_ok = client.call("authLogin", "demo", "range-pass")
+        assert login_ok == {"status": 200, "ok": True, "user": "demo"}, login_ok
+        me_after = client.call("authMe")
+        assert me_after == {"status": 200, "ok": True, "user": "demo"}, me_after
+        login_bad = client.call("authLogin", "demo", "wrong")
+        assert login_bad.get("status") == 401 and login_bad.get("ok") is False, login_bad
+        assert login_bad.get("error", {}).get("code") == "BAD_CREDENTIALS", login_bad
+
+        single = client.call("rangeEncrypt", "hello", "k1")
         assert single == expected_encrypt("hello", "k1"), single
-
-        encoded = client.call("demoEncodeAsync", "世界-ok")
+        encoded = client.call("rangeEncryptAsync", "世界-ok")
         assert encoded == expected_encode_async("世界-ok"), encoded
 
         pairs = [(f"item-{i}", "key") for i in range(50)]
-        values = client.batch("demoEncrypt", [[d, k] for d, k in pairs])
+        values = client.batch("rangeEncrypt", [[d, k] for d, k in pairs])
         assert values == [expected_encrypt(d, k) for d, k in pairs], "batch values mismatch"
 
-        outcomes = client.batch("demoCheckedDiv", [[5], [0], [2]], raise_on_error=False)
+        outcomes = client.batch("rangeCheckedDiv", [[5], [0], [2]], raise_on_error=False)
         assert [o.ok for o in outcomes] == [True, False, True], outcomes
         assert outcomes[0].value == 20 and outcomes[0].error is None, outcomes[0]
         assert outcomes[1].value is None and outcomes[1].error is not None, outcomes[1]
@@ -69,27 +95,76 @@ def check_sync(base_url: str, token: str) -> dict:
         assert "zero not allowed" in outcomes[1].error.message, outcomes[1].error
         assert outcomes[2].value == 50, outcomes[2]
 
-        try:
-            client.batch("demoCheckedDiv", [[5], [0], [2]])
-            raise AssertionError("expected BatchError")
-        except BatchError as exc:
-            assert exc.function == "demoCheckedDiv", exc.function
-            assert len(exc.outcomes) == 3 and exc.outcomes[1].ok is False, exc.outcomes
+        expect_remote_error(
+            lambda: client.call("rangeCheckedDiv", 0), "PAGE_ERROR", 422, "zero not allowed"
+        )
 
         try:
-            client.call("noSuchFunction")
-            raise AssertionError("expected RemoteError")
-        except RemoteError as exc:
-            assert exc.code == "FUNCTION_NOT_FOUND", exc
-            assert exc.status_code == 404, exc
+            client.batch("rangeCheckedDiv", [[5], [0], [2]])
+            raise AssertionError("expected BatchError")
+        except BatchError as exc:
+            assert exc.function == "rangeCheckedDiv", exc.function
+            assert len(exc.outcomes) == 3 and exc.outcomes[1].ok is False, exc.outcomes
+
+        expect_remote_error(lambda: client.call("rangeRejectAsync"), "PAGE_ERROR", 422, "async-boom")
+
+        assert client.call("rangeSerialize", "undefined") is None
+        assert client.call("rangeSerialize", "func") is None
+        assert client.call("rangeSerialize", "symbol") is None
+        assert client.call("rangeSerialize", "bigint") == "9007199254740993"
+        mixed = client.call("rangeSerialize", "mixed")
+        assert mixed == {
+            "ok": True,
+            "big": "12345678901234567890",
+            "date": "2026-01-02T03:04:05.000Z",
+            "nan": None,
+            "inf": None,
+        }, mixed
+        assert client.call("rangeSerialize", "unicode") == "中文-😀-range"
+        expect_remote_error(
+            lambda: client.call("rangeSerialize", "circular"), "PAGE_SERIALIZATION", 422
+        )
+
+        assert client.call("strictTag", "csp-ok") == expected_strict_tag("csp-ok")
+        expect_remote_error(lambda: client.call("strictExpr", 2, 3), "INVALID_CODE", 422)
+
+        assert client.call("frameWhere") == "top"
+        expect_remote_error(lambda: client.call("frameChildOnly"), "FUNCTION_NOT_FOUND", 404)
+
+        assert client.call("tabActive") == "tab:red"
+        assert client.call("tabActive", tab_id=tab_blue) == "tab:blue"
+        expect_remote_error(
+            lambda: client.call("tabActive", tab_id=MISSING_TAB_ID), "TAB_NOT_FOUND", 404
+        )
+        assert client.call("tabOrder") == "tab:yellow"
+
+        expect_remote_error(
+            lambda: client.call("rangeDelay", 1500, "late", timeout_ms=300), "TIMEOUT", 504
+        )
+        assert client.call("rangeEncrypt", "after-timeout", "k") == expected_encrypt(
+            "after-timeout", "k"
+        )
+
+        sig1 = expected_order_signature("ord-e2e-1", 3)
+        order1 = client.call("checkoutSubmit", "ord-e2e-1", 3)
+        assert order1 == {
+            "status": 200,
+            "ok": True,
+            "orderId": "ord-e2e-1",
+            "signature": sig1,
+        }, order1
+
+        expect_remote_error(lambda: client.call("noSuchFunction"), "FUNCTION_NOT_FOUND", 404)
 
         return {
             "health": health.__dict__,
             "agents": [agent.name for agent in agents],
+            "registered": len(names),
             "single": single,
             "encoded": encoded,
             "batch_count": len(values),
             "outcomes": [o.ok for o in outcomes],
+            "orders": {"ord-e2e-1": sig1},
         }
 
 
@@ -98,26 +173,40 @@ async def check_async(base_url: str, token: str) -> dict:
         health = await client.health()
         assert health.status == "ok", health
 
-        value = await client.call("demoEncrypt", "async-hello", "k2")
+        value = await client.call("rangeEncrypt", "async-hello", "k2")
         assert value == expected_encrypt("async-hello", "k2"), value
 
         items = [[f"a-{i}", "kk"] for i in range(10)]
-        values = await client.batch("demoEncrypt", items)
+        values = await client.batch("rangeEncrypt", items)
         assert values == [expected_encrypt(d, k) for d, k in items], "async batch mismatch"
 
-        outcomes = await client.batch("demoCheckedDiv", [[4], [0]], raise_on_error=False)
+        sig2 = expected_order_signature("ord-e2e-2", 5)
+        order2 = await client.call("checkoutSubmit", "ord-e2e-2", 5)
+        assert order2 == {
+            "status": 200,
+            "ok": True,
+            "orderId": "ord-e2e-2",
+            "signature": sig2,
+        }, order2
+
+        outcomes = await client.batch("rangeCheckedDiv", [[4], [0]], raise_on_error=False)
         assert [o.ok for o in outcomes] == [True, False], outcomes
         assert outcomes[0].value == 25, outcomes[0]
-        return {"async_single": value, "async_batch_count": len(values)}
+        return {
+            "async_single": value,
+            "async_batch_count": len(values),
+            "orders": {"ord-e2e-2": sig2},
+        }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", required=True)
     parser.add_argument("--token", required=True)
+    parser.add_argument("--tab-blue", required=True, type=int)
     args = parser.parse_args()
     summary = {
-        "sync": check_sync(args.url, args.token),
+        "sync": check_sync(args.url, args.token, args.tab_blue),
         "async": asyncio.run(check_async(args.url, args.token)),
     }
     print("E2E_SDK_OK " + json.dumps(summary, ensure_ascii=False))

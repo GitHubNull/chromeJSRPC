@@ -52,10 +52,22 @@ src/sdk/                       Python SDK（包 chrome_jsrpc）
 └── tests/                     test_client.py（同步）、test_async_client.py（异步，MockTransport）
 
 scripts/
-├── e2e/run_e2e.mjs            全链路验收（playwright-core 驱动 Chrome for Testing）
-├── e2e/sdk_check.py           SDK 验收断言脚本（由 run_e2e.mjs 通过 uv run 调起）
-├── e2e/fixture/target.html    演示目标页（window.DemoCrypto）
+├── e2e/run_e2e.mjs            全链路验收编排（playwright-core 驱动 Chrome for Testing）
+├── e2e/lib/harness.mjs        日志/等待/端口/进程/relay 与靶场 Flask 服务启动/Chrome 查找
+├── e2e/lib/browser.mjs        无头 Chrome + 扩展启动、控制台 UI 操作（连接配置、新增注册）
+├── e2e/lib/scenario.mjs       靶场页面与 15 条注册目录、页面前置校验
+├── e2e/lib/tabs.mjs           chrome.tabs 查询/激活与标签页状态准备（active、lastAccessed）
+├── e2e/sdk_check.py           SDK 验收断言（由 run_e2e.mjs 通过 uv run 调起，含后端交互/边界）
+├── e2e/range_expect.py        靶场确定性算法与期望值的 Python 复算
 └── icons/generate_icons.py    纯标准库生成扩展 PNG 图标
+
+test/                          git 子模块 GitHubNull/chromeJSRPC-range：Flask 测试靶场
+├── server.py                  Flask 页面路由 + JSON API + session + 内存记录 + 仅 /strict 的 CSP 响应头
+├── templates/                 index/login/checkout/strict/frame/frame-child/tabs
+├── static/js/                 range-crypto.js（确定性编码）、app.js（AppCrypto/AppAuth/RangeValues）等
+├── static/style.css
+├── pyproject.toml / uv.lock   Flask 依赖（uv 管理，venv 建在 test/.venv）
+└── README.md                  靶场使用说明、函数/API 目录、固定向量与 E2E 契约
 
 doc/                           usage（使用）/ ai-guide（本目录）/ handover（交接）/ legal（法律）
 tmp/                           所有临时产物（gitignore，仅 .gitkeep）；e2e 产物在 tmp/e2e/
@@ -64,9 +76,10 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 ## 2. 目录与文件规范
 
 - 所有源码在 `src/<端>/`；临时文件在 `tmp/`；文档按语义放 `doc/<子目录>/`；脚本在 `scripts/`。
-- 根目录仅保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及非本项目创建的空目录 `script/`、`test/`——保持原样）。
-- **单文件 ≤ 500 行（硬上限）**。接近上限就拆模块（当前最大文件：`RegistrationDialog.vue` 约 350 行、`client.py` 约 380 行、`relay_test.rs` 约 365 行）。
-- 新依赖须同步 `package.json`/`Cargo.toml`/`pyproject.toml` 与锁文件，并在文档注明。
+- `test/` 是独立裸仓库之外的 **git 子模块**（`GitHubNull/chromeJSRPC-range`），整体就是靶场仓库根：不要把主仓库源码/文档放进去；修改靶场需在 `test/` 内单独提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后先 `git submodule update --init`。靶场的 Python 依赖只装进 `test/.venv`（`uv sync --project test`），不装系统 Python。
+- 根目录仅保留 `README.md`、`AGENTS.md`、`LICENSE`、`.gitignore`（以及子模块挂载点 `test/`）。
+- **单文件 ≤ 500 行（硬上限）**。接近上限就拆模块（当前最大文件：`RegistrationDialog.vue` 约 350 行、`client.py` 约 380 行、`relay_test.rs` 约 365 行；E2E 已拆为 `scripts/e2e/lib/*.mjs`）。
+- 新依赖须同步 `package.json`/`Cargo.toml`/`pyproject.toml` 与锁文件，并在文档注明（靶场 Flask 依赖在 `test/pyproject.toml` + `test/uv.lock`）。
 - 仓库已初始化 Git 并托管于 GitHub（私有仓库 `GitHubNull/chromeJSRPC`，默认分支 `main`）；不要重复 `git init`。
 
 ## 3. 构建 / 测试命令与门禁
@@ -79,14 +92,14 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 | 扩展单测 | `cd src/extension && pnpm test` | 4 文件 41 passed |
 | 扩展构建 | `cd src/extension && pnpm build` | `dist/` 含 `manifest.json`、`app.html`、`background.js`、`icons/`、`assets/` |
 | SDK | `cd src/sdk && uv sync && uv run pytest` | 25 passed |
-| 全链路 E2E | 仓库根 `node scripts/e2e/run_e2e.mjs` | 日志出现 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `ok: true` |
+| 全链路 E2E | 仓库根 `node scripts/e2e/run_e2e.mjs`（前置：`git submodule update --init` 与 `uv sync --project test`） | 日志出现 `E2E_OK`，`tmp/e2e/e2e-report.json` 中 `ok: true`（含靶场后端记录断言） |
 
 环境注意：
 
 - 拉取 Rust crates / 首次下载依赖需要代理时：`https_proxy=http://127.0.0.1:7890 cargo ...`（不要把代理写进仓库配置）。
 - `pnpm install` 可能提示 `Ignored build scripts: esbuild`，目前不影响 vite/vitest 运行；若某天构建报找不到 esbuild 二进制，执行 `pnpm approve-builds`。
 - E2E 需要可加载未打包扩展的浏览器：脚本按 `E2E_CHROME` → `~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome`（取最大版本）→ 系统 chromium/google-chrome 的顺序查找。**品牌版 Google Chrome ≥137 已移除 `--load-extension` 支持**，只能用手动加载或 Chrome for Testing / Chromium。
-- Python 依赖只装进 `src/sdk/.venv`（uv 管理），不要用全局 pip 安装。
+- Python 依赖只装进 `src/sdk/.venv`（uv 管理），不要用全局 pip 安装；靶场 Flask 依赖同理只装进 `test/.venv`（`uv sync --project test`）。
 
 ## 4. 修改指引与影响面
 
@@ -125,10 +138,12 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 
 ### 4.5 E2E 脚本
 
-- `run_e2e.mjs` 启动真实 relay（`--listen 127.0.0.1:<free port>`，随机 token）与 fixture 静态服务，用 `chromium.launchPersistentContext(profileDir, { executablePath, headless: true, args: ['--disable-extensions-except=<dist>', '--load-extension=<dist>', ...] })` 加载 `src/extension/dist`，隔离 profile 在 `tmp/e2e/chrome-profile`（每次启动前删除）。
-- 通过 UI 真实交互完成配置：设置页填 `#set-relay` / `#set-token` 点击「保存并重连」→ 等顶栏出现「已连接 relay」；「函数注册」弹窗保存三条注册（path、expression、抛错函数各一）→ 轮询 relay `/api/v1/agents` 等到三个函数出现 → `uv run --project src/sdk python scripts/e2e/sdk_check.py ...` → 校验调用记录页显示 `demoEncrypt` → 截图 `tmp/e2e/ui-*.png`。
-- 改 UI 文案/结构时需同步脚本里的选择器（`getByRole('tab', { name: /.../ })`、`#reg-name` 等）。PrimeVue `Tabs` 会保留非激活面板在 DOM 中，定位表格内容要用 `.p-datatable-tbody:visible` 或 `:visible` 限定，避免 strict mode 冲突。
-- 失败时脚本会把 `tmp/e2e/relay.log` 尾部打进日志。
+- 靶场是位置在 `test/` 的子模块（`GitHubNull/chromeJSRPC-range`）：`server.py` 是 Flask 后端，提供页面（`/login`、`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`）与 JSON API（`/api/health`、`/api/login`、`/api/logout`、`/api/me`、`/api/orders`、`/api/records`、`/api/reset`）；页面函数定义在 `static/js/{range-crypto,app,checkout,strict,frame,frame-child,tabs}.js`；确定性算法与固定向量见 `test/README.md`。
+- `run_e2e.mjs` 只做编排：`lib/harness.mjs`（端口/等待/日志、启动 relay 与靶场服务 `uv run --project test python test/server.py --host 127.0.0.1 --port <free>`、Chrome 查找、子模块缺失提示）；`lib/browser.mjs`（无头持久化 Chrome 加载 `src/extension/dist`、扩展控制台 UI 配置连接/新增注册）；`lib/scenario.mjs`（靶场页面与 15 条注册目录、打开各页并校验命名空间、`StrictCrypto.evalBlocked === true`、iframe 子 frame 独有 `childOnly`、tabs slot）；`lib/tabs.mjs`（从扩展页 `chrome.tabs.query({})` 取 tab id、`chrome.tabs.update` 摆好 red active / yellow 最新 `lastAccessed` 并轮询确认）。
+- 注册全部走 UI 弹窗（URL 模式写主机+路径、不写端口）：`/login*` 8 条（rangeEncrypt / rangeEncryptAsync / rangeCheckedDiv / rangeRejectAsync / rangeDelay / rangeSerialize / authLogin / authMe）、`/checkout*` 1 条（checkoutSubmit）、`/strict` 2 条（strictTag path、strictExpr expression）、`/frame` 2 条（frameWhere、frameChildOnly）、`/tabs-active*` 与 `/tabs-order*` 各 1 条（tabActive、tabOrder）。
+- `sdk_check.py` 通过 `uv run --project src/sdk` 运行，期望值来自同目录 `range_expect.py`：health/agents（15 个函数）、会话流程（`authMe` 未登录→`authLogin` 成功→`authMe` 命中 Cookie→错密码 401）、单条/50 项批量、`rangeCheckedDiv` 局部失败与 `BatchError`、`rangeRejectAsync` PAGE_ERROR、`rangeSerialize` 各边界（undefined/func/symbol→null、bigint→字符串、mixed、unicode、circular→PAGE_SERIALIZATION）、严格 CSP（strictTag 成功、strictExpr INVALID_CODE）、iframe（frameWhere=top、frameChildOnly FUNCTION_NOT_FOUND）、标签页（默认 red、`tab_id` blue、不存在的 tab_id TAB_NOT_FOUND、tabOrder=yellow）、超时（`rangeDelay` + `timeout_ms=300` → TIMEOUT 504 后恢复正常）、`checkoutSubmit` 签名下单、未注册函数 404、异步客户端（单条/批量/下单/局部失败）。
+- SDK 验收后 `run_e2e.mjs` 直接请求靶场 `GET /api/orders` 与 `GET /api/records`：核对两笔订单（`ord-e2e-1`、`ord-e2e-2`）及签名与 SDK 返回值一致、登录尝试含 demo 成功与失败各一次；再断言调用记录 UI 含 `rangeEncrypt` 并截图。失败时把 `tmp/e2e/relay.log` 与 `tmp/e2e/range.log` 尾部打进日志。
+- 改 UI 文案/结构时需同步 `lib/browser.mjs` 的选择器（`getByRole('tab', { name: /.../ })`、`#reg-name` 等）。PrimeVue `Tabs` 会保留非激活面板在 DOM 中，定位表格内容要用 `.p-datatable-tbody:visible` 或 `:visible` 限定，避免 strict mode 冲突。
 
 ## 5. 常见坑（务必知道）
 
@@ -143,7 +158,9 @@ tmp/                           所有临时产物（gitignore，仅 .gitkeep）�
 9. **relay 超时后的迟到结果**：`take_pending` 已移除条目，迟到 `result` 会被忽略（`handle_text` 中 `None` 分支），不要当成错误。
 10. **严格 CSP / 文件页**：`file:///*` 需要用户在扩展详情里允许「允许访问文件网址」（Chrome 默认关闭），否则无法注入 file 页面；E2E 使用本地 HTTP 服务规避。
 11. **无头 Chrome 加载扩展**：需要 Chrome for Testing / Chromium（≥ 116）；用 Playwright `launchPersistentContext` + `--disable-extensions-except`/`--load-extension`；Playwright strict mode 下注意隐藏面板造成的重复 locator。
-12. **Git 仓库**：已于 2026-12-16 初始化并推送至私有仓库 `GitHubNull/chromeJSRPC`（`main` 分支）；后续改动按正常 PR/提交习惯管理。
+12. **Git 仓库与子模块**：主仓库托管于私有仓库 `GitHubNull/chromeJSRPC`（`main`），`test/` 是指向 `GitHubNull/chromeJSRPC-range` 的 git 子模块。改靶场须在 `test/` 内提交并推送，再在主仓库提交新的 gitlink；克隆主仓库后先 `git submodule update --init`，并 `uv sync --project test` 准备靶场 Flask 依赖（只装 `test/.venv`）。
+13. **靶场 CSP / 编码约定**：严格 CSP 仅对 `/strict` 以响应头下发（无 `unsafe-eval`），E2E 断言 path 成功、expression `INVALID_CODE`，不断言 CSP 报错文案；登录 cipher 不带 `enc:` 前缀（服务端解码裸 Base64）；订单 `amount` 只接受整数或字符串（保证 JS `String(amount)` 与 Python 复算一致）。确定性算法的固定向量同时写在 `test/README.md`、`test/static/js/range-crypto.js` 与 `scripts/e2e/range_expect.py`，改算法需同步三处。
+14. **E2E 标签页状态**：`lib/tabs.mjs` 通过扩展控制台页的 `chrome.tabs.query/update` 摆好 `red` 活动、`yellow` 最新 `lastAccessed` 并轮询确认后才运行 `sdk_check.py`；不要用 `sleep` 或 Playwright `bringToFront` 猜测时序。15 条注册经 UI 弹窗创建约需 17s，属正常。
 
 ## 6. 文档同步清单
 

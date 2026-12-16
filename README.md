@@ -42,10 +42,13 @@ chromeJSRPC/
 │   ├── handover/             # 任务交接文档（现状、验收、限制、后续）
 │   └── legal/                # 法律免责声明
 ├── scripts/
-│   ├── e2e/                  # 端到端验收脚本（playwright-core）+ 演示目标页 fixture
+│   ├── e2e/                  # 端到端验收脚本（playwright-core）+ 靶场断言（lib/、sdk_check.py、range_expect.py）
 │   └── icons/                # 扩展图标生成脚本（纯标准库 PNG 生成）
+├── test/                     # 测试靶场 git 子模块（GitHubNull/chromeJSRPC-range）：Flask 后端 + 多页靶场
 └── tmp/                      # 临时文件：e2e 日志 / Chrome profile / scratch（已 gitignore）
 ```
+
+> 克隆仓库后先初始化子模块与靶场依赖：`git submodule update --init`、`uv sync --project test`（靶场 Flask 虚拟环境建在 `test/.venv`，不污染系统 Python）。
 
 ## 快速开始（5 分钟）
 
@@ -58,10 +61,12 @@ cd src/relay && cargo build --release
 cd src/extension && pnpm install && pnpm build
 # 打开 chrome://extensions → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择 src/extension/dist
 
-# 3) 在 Chrome 里打开目标网页（例如含 window.AppCrypto.encrypt 的页面），
+# 3) 在 Chrome 里打开目标网页，例如仓库自带的测试靶场（也可用任意含 AppCrypto.encrypt 的页面）：
+uv run --project test python test/server.py --host 127.0.0.1 --port 8787
+#    浏览器打开 http://127.0.0.1:8787/login （其余页面与函数目录见 http://127.0.0.1:8787/）
 #    点击工具栏上的 chromeJSRPC 图标打开控制台：
 #    - 「连接设置」：Relay 地址填 ws://127.0.0.1:8899/ws/agent，Token 填 my-secret，保存并重连
-#    - 「函数注册」→ 新增注册：名称 aesEncrypt，方式「全局函数路径」，路径 AppCrypto.encrypt，URL 匹配 https://target.example.com/*
+#    - 「函数注册」→ 新增注册：名称 rangeEncrypt，方式「全局函数路径」，路径 AppCrypto.encrypt，URL 匹配 http://127.0.0.1/login*
 
 # 4) 安装并使用 Python SDK
 cd src/sdk && uv sync
@@ -69,8 +74,8 @@ uv run python - <<'PY'
 from chrome_jsrpc import JsrpcClient
 
 with JsrpcClient("http://127.0.0.1:8899", token="my-secret") as client:
-    print(client.call("aesEncrypt", "hello", "key"))                    # 单条
-    print(client.batch("aesEncrypt", [["a", "key"], ["b", "key"]]))     # 批量，一次往返
+    print(client.call("rangeEncrypt", "hello", "k1"))                    # 单条 → enc:Mj82NjUmMWs=
+    print(client.batch("rangeEncrypt", [["a", "key"], ["b", "key"]]))     # 批量，一次往返
 PY
 ```
 
@@ -102,11 +107,12 @@ PY
 ## 一键端到端验收
 
 ```bash
-# 前置：已构建 relay（cargo build --release）与扩展（pnpm build），本机有 Chrome for Testing / Chromium
+# 前置：已构建 relay（cargo build --release）与扩展（pnpm build），本机有 Chrome for Testing / Chromium，
+#       且已 git submodule update --init 并 uv sync --project test（靶场 Flask 依赖）
 node scripts/e2e/run_e2e.mjs
 ```
 
-脚本会启动真实 relay + 无头 Chrome（加载真实扩展）+ 本地演示目标页 + Python SDK，覆盖界面连接配置、三种函数注册、单条/批量/单项失败/错误映射与异步客户端，产物写入 `tmp/e2e/`（日志、`e2e-report.json`、界面截图）。
+脚本会启动真实 relay + 无头 Chrome（加载真实扩展）+ `test/` 测试靶场的 Flask 服务（`/login`、`/checkout`、`/strict`、`/frame`、`/tabs-active`、`/tabs-order`）+ Python SDK，覆盖界面连接配置、15 条函数注册、path/expression/批量/单项失败/错误映射、与后端交互的登录与签名下单、序列化边界、严格 CSP、iframe 限制、超时、多标签页选择与异步客户端，并核对靶场后端记录；产物写入 `tmp/e2e/`（日志、`e2e-report.json`、界面截图）。靶场自身的页面、函数与 API 说明见 [`test/README.md`](test/README.md)。
 
 ## 已知限制（摘要）
 

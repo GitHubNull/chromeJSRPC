@@ -118,6 +118,24 @@
 
 如需精确控制目标页，建议在 SDK 里传 `tab_id`（可先通过扩展调用记录或 Chrome 调试手段获取），或者把注册项的 URL 模式写得足够精确。
 
+## 用测试靶场试跑 / 验收
+
+仓库根 `test/` 是自带测试靶场（git 子模块，Flask 后端 + 多页页面，函数与 API 目录见 `test/README.md`），适合手动体验与回归：
+
+```bash
+git submodule update --init
+uv sync --project test
+uv run --project test python test/server.py --host 127.0.0.1 --port 8787
+```
+
+- `/login`：`AppCrypto.encrypt`（path，this 绑定）、`AppCrypto.encodeAsync`（expression，Promise）、`AppCrypto.checkedDiv`（抛错）、`RangeValues.serialize`（序列化边界），以及 `AppAuth.login` / `AppAuth.me`（页面函数通过 `fetch` 与 Flask 后端 `/api/login`、`/api/me` 交互，登录成功会写入会话 Cookie）；
+- `/checkout`：`CheckoutCrypto.submitOrder`（页面内签名后 POST `/api/orders`，后端校验并记录订单）；
+- `/strict`：响应头严格 CSP（无 `unsafe-eval`）——用「试跑」对比 path（`StrictCrypto.tag` 成功）与 expression（`INVALID_CODE`）；
+- `/frame`：顶层 `RangeFrame.where()` 可用，iframe 子页独有的 `RangeFrame.childOnly()` 在顶层报 `FUNCTION_NOT_FOUND`（只注入主 frame）；
+- `/tabs-active`、`/tabs-order`：配合 `?slot=...` 多开标签页，验证活动标签页优先、`lastAccessed` 回退与 SDK 的 `tab_id` 覆盖。
+
+全链路自动验收见 `node scripts/e2e/run_e2e.mjs`（以靶场为目标页并核对后端记录）。
+
 ## 已知限制
 
 - 仅注入目标页**主 frame**，不支持 iframe 内函数。

@@ -1,0 +1,4 @@
+[submodule "test"]
+	path = test
+	url = https://github.com/GitHubNull/chromeJSRPC-range.git
+	branch = main
