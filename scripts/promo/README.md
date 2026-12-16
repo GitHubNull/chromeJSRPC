@@ -128,3 +128,8 @@ node article/publish_bili.mjs --publish
 - 主仓：`doc/assets/readme-banner.png`（复用 16:9 宣传封面 `tmp/promo/video/cover-16x9.png`）
 - 靶场（`test/` 子模块）：`test/assets/readme-banner.png`，由 `node range/banner.mjs` 渲染到
   `tmp/promo/range/range-banner.png` 后拷贝入靶场仓库
+
+## README 界面预览截图
+
+- 主仓：`doc/assets/screenshots/console-{settings,registrations,registration-dialog,invoke-logs}.png`
+  （2880×1800 真机界面，复用 `capture/capture.mjs` 采集的 `tmp/promo/assets/ext-{settings,registrations,dialog,logs}.png`）

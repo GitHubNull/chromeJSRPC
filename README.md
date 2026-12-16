@@ -27,6 +27,34 @@ Chrome MV3 扩展 (chromeJSRPC Bridge)
   - `expression`（JS 函数表达式，如 `async (data, key) => window.AppCrypto.encrypt(data, key)`）：灵活，可写组合逻辑，但要求目标页允许 `unsafe-eval`。
 - **调用方与 relay / 浏览器可以不在同一台机器**：relay 是唯一对外入口；扩展主动向外连 relay，不需要开放入站端口。
 
+## 界面预览
+
+Chrome 扩展控制台（点击工具栏上的 chromeJSRPC 图标打开的 `app.html`）把函数注册、调用记录与连接设置集中在一个界面里，以下均为真实运行截图。
+
+### 连接设置
+
+![Chrome 扩展控制台 · 连接设置](doc/assets/screenshots/console-settings.png)
+
+填入 Relay 地址（`ws://` 或 `wss://`，只填主机端口会自动补全 `/ws/agent`）、Token、Agent 名称与自动生成的 Agent ID；顶栏实时显示连接状态，修改后「保存并重连」。多台测试机可连同一 relay，在 SDK 中按 Agent 名称 / ID 路由。
+
+### 函数注册
+
+![Chrome 扩展控制台 · 函数注册](doc/assets/screenshots/console-registrations.png)
+
+统一管理所有页面函数：按函数名 / 描述 / URL 模式搜索，查看调用方式（**函数路径** / **表达式**）、URL 匹配模式与目标；支持编辑、删除与手动刷新。测试靶场共 17 条注册，覆盖批量、失败隔离、严格 CSP、多标签页、iframe 边界与闭包 RSA 等场景。
+
+### 新增注册弹窗
+
+![Chrome 扩展控制台 · 新增注册弹窗](doc/assets/screenshots/console-registration-dialog.png)
+
+一次填完函数名称、目标页面 URL 匹配模式、调用方式（**全局函数路径**免 eval，或 **JS 函数表达式**）、页面函数路径与可选描述；底部可直接选目标标签页、填 JSON 参数「试跑」，不经过 relay 用当前表单配置验证效果。
+
+### 调用记录
+
+![Chrome 扩展控制台 · 调用记录](doc/assets/screenshots/console-invoke-logs.png)
+
+每次远程调用的观测面板：时间、来源、函数、方式、条数、耗时、成功 / 失败状态与结果预览（最多保留最近 200 条，可搜索、刷新、清空）。失败项展示错误码与原因（如 `PAGE_ERROR: Error: zero not allowed`），其余批次结果照常返回。
+
 ## 目录结构
 
 ```
@@ -43,7 +71,7 @@ chromeJSRPC/
 │   ├── ai-guide/             # 给 AI 的开发维护规范与协议架构说明
 │   ├── handover/             # 任务交接文档（现状、验收、限制、后续）
 │   ├── legal/                # 法律免责声明
-│   └── assets/               # README 宣传横幅等静态图片
+│   └── assets/               # README 宣传横幅与扩展控制台界面截图（screenshots/）等静态图片
 ├── scripts/
 │   ├── e2e/                  # 端到端验收脚本（playwright-core）+ 靶场断言（lib/、sdk_check.py、range_expect.py）
 │   ├── icons/                # 扩展图标生成脚本（纯标准库 PNG 生成）

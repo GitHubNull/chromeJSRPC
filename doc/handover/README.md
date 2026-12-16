@@ -1,6 +1,6 @@
 # 任务交接文档（handover）
 
-> 更新时间：2026-12-17（新增 `scripts/promo/` 宣传物料纯代码流水线，并已发布到 B站 视频/专栏与抖音视频/图文；主仓与靶场 README 顶部新增宣传横幅）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
+> 更新时间：2026-12-17（新增 `scripts/promo/` 宣传物料纯代码流水线，并已发布到 B站 视频/专栏与抖音视频/图文；主仓与靶场 README 顶部新增宣传横幅，主仓 README 新增扩展控制台界面预览截图）。本文件记录当前完成度、已验证清单、重验步骤、已知限制与后续建议。
 
 ## 1. 当前现状
 
@@ -41,7 +41,7 @@ chromeJSRPC 已按需求与批准的实施计划**完整实现**，三端（Chro
 | `doc/ai-guide/` | `README.md`（规范/门禁/坑/修改指引）、`architecture.md`（协议与内部设计事实来源） |
 | `doc/legal/` | `disclaimer.md`（法律免责声明） |
 | `doc/handover/` | 本文件 |
-| `doc/assets/` | `readme-banner.png`（主仓 README 顶部宣传横幅，复用 16:9 封面） |
+| `doc/assets/` | `readme-banner.png`（主仓 README 顶部宣传横幅，复用 16:9 封面）、`screenshots/console-*.png`（扩展控制台 4 张真实界面截图：连接设置 / 函数注册 / 新增注册弹窗 / 调用记录，2880×1800） |
 | `tmp/e2e/` | E2E 产物：`e2e-report.json`、`e2e.log`、`relay.log`、`range.log`、`ui-registrations.png`、`ui-logs.png`、`chrome-profile/`（已 gitignore） |
 
 ## 3. 已验证清单（本轮实测结果）
