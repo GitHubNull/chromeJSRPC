@@ -152,8 +152,17 @@ export async function verifyLabs(context, rangeUrl, log) {
   await lab.locator('[data-lab-toggle="1"]').click();
   const toggleText = await lab.locator('[data-lab-toggle="1"]').innerText();
   if (!toggleText.includes('已通关')) throw new Error(`标记通关后按钮文案异常: ${toggleText}`);
-  const codeWraps = await lab.locator('.code-wrap').count();
-  if (codeWraps === 0) throw new Error('关卡页代码块未生成复制按钮');
+  await lab.locator('details.reveal.answer summary').click();
+  const codeBlocks = await lab.locator('.code-block').count();
+  if (codeBlocks === 0) throw new Error('关卡页代码块未生成');
+  const lineNos = await lab.locator('.code-block .line-no').count();
+  if (lineNos === 0) throw new Error('代码块缺少行号');
+  const langLabel = (await lab.locator('.code-block .code-lang').first().innerText()).trim();
+  if (!langLabel) throw new Error('代码块缺少语言标签');
+  const copyLabel = await lab.locator('.code-block .copy-btn').first().innerText();
+  if (!copyLabel.includes('复制')) throw new Error(`代码块复制按钮异常: ${copyLabel}`);
+  const tokenCount = await lab.locator('.code-block span[class^="hl-"]').count();
+  if (tokenCount === 0) throw new Error('代码块未产生语法高亮 token');
 
   await index.reload({ waitUntil: 'load' });
   const progressText = await index.locator('.progress-panel [data-progress-summary]').innerText();
@@ -170,7 +179,7 @@ export async function verifyLabs(context, rangeUrl, log) {
   if (!afterReset.includes('已完成 0 / 15')) throw new Error(`重置进度后异常: ${afterReset}`);
   await lab.close();
   await index.close();
-  log('graded labs verified (15 lab pages, 4 chapters, progress toggle & reset)');
+  log('graded labs verified (15 lab pages, 4 chapters, code highlighting/lines/copy, progress toggle & reset)');
 }
 
 export async function openScenarioPages(context, rangeUrl, log) {
