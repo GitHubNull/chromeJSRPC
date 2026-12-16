@@ -1,0 +1,13 @@
+{
+  "name": "chrome-jsrpc-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build combined chromeJSRPC usage tutorial (Markdown + standalone HTML + PDF)",
+  "scripts": {
+    "build": "node build_tutorial.mjs"
+  },
+  "dependencies": {
+    "marked": "^18.4.2"
+  }
+}

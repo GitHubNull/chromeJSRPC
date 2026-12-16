@@ -1,0 +1,411 @@
+name: release
+
+'on':
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: 校验标签与版本一致性
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: 检查子模块凭据
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUBMODULE_TOKEN" ]]; then
+            echo "::error::未配置 Repository Secret SUBMODULE_TOKEN（需对 chromeJSRPC 与 chromeJSRPC-range 均有 Contents: Read 权限的 PAT），配置步骤见 doc/usage/release.md"
+            exit 1
+          fi
+
+      - name: Checkout（含私有靶场子模块）
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.SUBMODULE_TOKEN }}
+          submodules: recursive
+
+      - name: 校验 SemVer 与四处版本一致性
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          RELAY_VER=$(awk -F'"' '/^\[package\]/{in_pkg=1; next} /^\[/{in_pkg=0} in_pkg && /^version =/{print $2; exit}' src/relay/Cargo.toml)
+          EXT_VER=$(jq -r '.version' src/extension/package.json)
+          SDK_VER=$(awk -F'"' '/^\[project\]/{in_proj=1; next} /^\[/{in_proj=0} in_proj && /^version =/{print $2; exit}' src/sdk/pyproject.toml)
+          RANGE_VER=$(awk -F'"' '/^\[project\]/{in_proj=1; next} /^\[/{in_proj=0} in_proj && /^version =/{print $2; exit}' test/pyproject.toml)
+          echo "relay=$RELAY_VER extension=$EXT_VER sdk=$SDK_VER range=$RANGE_VER"
+          if [[ "$RELAY_VER" != "$EXT_VER" || "$RELAY_VER" != "$SDK_VER" || "$RELAY_VER" != "$RANGE_VER" ]]; then
+            echo "::error::四处版本号不一致（relay=$RELAY_VER extension=$EXT_VER sdk=$SDK_VER range=$RANGE_VER），请先同步版本号"
+            exit 1
+          fi
+
+          IS_PRE=false
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            TAG="$REF_NAME"
+            VER="${TAG#v}"
+            VER="${VER%%+*}"
+            SEMVER_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?$'
+            if [[ ! $VER =~ $SEMVER_RE ]]; then
+              echo "::error::标签 $TAG 不是合法 SemVer（形如 vX.Y.Z 或 vX.Y.Z-pre，禁止前导零）"
+              exit 1
+            fi
+            if [[ "$VER" != "$RELAY_VER" ]]; then
+              echo "::error::标签版本 $VER 与仓库版本 $RELAY_VER 不一致，请先同步四处版本号再发版"
+              exit 1
+            fi
+            if [[ "$VER" == *-* ]]; then
+              IS_PRE=true
+            fi
+          else
+            VER="$RELAY_VER"
+          fi
+
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$IS_PRE" >> "$GITHUB_OUTPUT"
+          echo "构建版本: $VER（prerelease=$IS_PRE）"
+
+  build-relay:
+    name: relay · ${{ matrix.name }}
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - name: macos-arm64
+            os: macos-26
+            target: aarch64-apple-darwin
+          - name: macos-x86_64
+            os: macos-26-intel
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/relay -> target
+          key: ${{ matrix.target }}
+
+      - name: 运行 relay 集成测试（Linux 门禁）
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: src/relay
+        run: cargo test --locked
+
+      - name: 编译 release
+        working-directory: src/relay
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: 冒烟运行 --help（Unix）
+        if: runner.os != 'Windows'
+        env:
+          BIN_PATH: ${{ github.workspace }}/src/relay/target/${{ matrix.target }}/release/jsrpc-relay
+        run: |
+          set -euo pipefail
+          chmod +x "$BIN_PATH"
+          "$BIN_PATH" --help > /dev/null
+
+      - name: 冒烟运行 --help（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          BIN_PATH: ${{ github.workspace }}\src\relay\target\${{ matrix.target }}\release\jsrpc-relay.exe
+        run: |
+          $ErrorActionPreference = "Stop"
+          & $env:BIN_PATH --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 打包 tar.gz（Linux / macOS）
+        if: runner.os != 'Windows'
+        working-directory: src/relay
+        env:
+          OUT_FILE: ${{ github.workspace }}/jsrpc-relay-${{ needs.validate.outputs.version }}-${{ matrix.target }}.tar.gz
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          tar -czf "$OUT_FILE" -C "target/$TARGET/release" jsrpc-relay
+          tar -tzf "$OUT_FILE" > /dev/null
+
+      - name: 打包 zip（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          OUT_FILE: ${{ github.workspace }}\jsrpc-relay-${{ needs.validate.outputs.version }}-${{ matrix.target }}.zip
+          BIN_PATH: ${{ github.workspace }}\src\relay\target\${{ matrix.target }}\release\jsrpc-relay.exe
+        run: |
+          $ErrorActionPreference = "Stop"
+          Compress-Archive -Path $env:BIN_PATH -DestinationPath $env:OUT_FILE -Force
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: relay-${{ matrix.name }}
+          path: jsrpc-relay-${{ needs.validate.outputs.version }}-${{ matrix.target }}.*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-extension:
+    name: 扩展检查与打包
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/extension/pnpm-lock.yaml
+
+      - name: 安装依赖
+        working-directory: src/extension
+        run: pnpm install --frozen-lockfile
+
+      - name: 类型检查
+        working-directory: src/extension
+        run: pnpm typecheck
+
+      - name: 单元测试
+        working-directory: src/extension
+        run: pnpm test
+
+      - name: 构建
+        working-directory: src/extension
+        run: pnpm build
+
+      - name: 打包扩展 zip 并校验结构
+        working-directory: src/extension
+        env:
+          OUT_FILE: ${{ github.workspace }}/chrome-jsrpc-extension-${{ needs.validate.outputs.version }}.zip
+        run: |
+          set -euo pipefail
+          for f in manifest.json app.html background.js; do
+            test -f "dist/$f"
+          done
+          test -d dist/icons
+          (cd dist && zip -q -r "$OUT_FILE" .)
+          unzip -l "$OUT_FILE" manifest.json app.html background.js > /dev/null
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension
+          path: chrome-jsrpc-extension-${{ needs.validate.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  build-sdk:
+    name: SDK 测试与打包
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: src/sdk/uv.lock
+
+      - name: 安装依赖与单元测试
+        working-directory: src/sdk
+        run: |
+          set -euo pipefail
+          uv sync --locked
+          uv run pytest
+
+      - name: 构建 wheel 与 sdist
+        working-directory: src/sdk
+        env:
+          OUT_DIR: ${{ github.workspace }}/tmp/sdk-dist
+          EXPECTED_VER: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          uv build --out-dir "$OUT_DIR"
+          ls -1 "$OUT_DIR"/chrome_jsrpc-"$EXPECTED_VER"-py3-none-any.whl "$OUT_DIR"/chrome_jsrpc-"$EXPECTED_VER".tar.gz > /dev/null
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdk
+          path: tmp/sdk-dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-range:
+    name: 测试靶场打包
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检查子模块凭据
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SUBMODULE_TOKEN" ]]; then
+            echo "::error::未配置 Repository Secret SUBMODULE_TOKEN，无法检出私有靶场子模块"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.SUBMODULE_TOKEN }}
+          submodules: recursive
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: test/uv.lock
+
+      - name: 安装依赖并冒烟启动
+        run: |
+          set -euo pipefail
+          uv sync --project test --locked
+          uv run --project test python test/server.py --host 127.0.0.1 --port 18787 > tmp/range-smoke.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18787/api/health > /dev/null 2>&1; then
+              echo "靶场冒烟通过"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          cat tmp/range-smoke.log
+          exit 1
+
+      - name: 打包靶场 zip
+        working-directory: test
+        env:
+          OUT_FILE: ${{ github.workspace }}/chrome-jsrpc-range-${{ needs.validate.outputs.version }}.zip
+        run: |
+          set -euo pipefail
+          zip -q -r "$OUT_FILE" \
+            server.py levels.py levels_ch1.py levels_ch2.py levels_ch3.py levels_ch4.py \
+            templates static pyproject.toml uv.lock README.md \
+            -x '*/__pycache__/*' '*.pyc'
+          unzip -l "$OUT_FILE" server.py pyproject.toml uv.lock templates/index.html > /dev/null
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: range
+          path: chrome-jsrpc-range-${{ needs.validate.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  build-tutorial:
+    name: 使用教程导出（md / html / pdf）
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 安装中文字体
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: scripts/docs/package-lock.json
+
+      - name: 安装依赖并生成 md / html
+        working-directory: scripts/docs
+        env:
+          TUTORIAL_VER: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm ci
+          node build_tutorial.mjs --version "$TUTORIAL_VER" --out "$GITHUB_WORKSPACE/tmp/tutorial"
+
+      - name: 打印 PDF 并校验三份产物
+        working-directory: tmp/tutorial
+        env:
+          TUTORIAL_VER: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          BASE="chrome-jsrpc-tutorial-$TUTORIAL_VER"
+          google-chrome --headless=new --no-sandbox --disable-gpu --disable-background-networking \
+            --no-pdf-header-footer \
+            --print-to-pdf="$BASE.pdf" \
+            "file://$GITHUB_WORKSPACE/tmp/tutorial/$BASE.html"
+          for ext in md html pdf; do
+            test -s "$BASE.$ext"
+          done
+          grep -q '<html' "$BASE.html"
+          [[ "$(head -c 4 "$BASE.pdf")" == "%PDF" ]]
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: tutorial
+          path: tmp/tutorial/chrome-jsrpc-tutorial-${{ needs.validate.outputs.version }}.*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: 发布 GitHub Release
+    needs: [validate, build-relay, build-extension, build-sdk, build-range, build-tutorial]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: 下载全部产物
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: 生成校验和并发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -- * > SHA256SUMS.txt
+          ls -lh
+          EXTRA_ARGS=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            EXTRA_ARGS+=(--prerelease --latest=false)
+          fi
+          gh release create "$TAG" --title "chromeJSRPC $TAG" --generate-notes --verify-tag "${EXTRA_ARGS[@]}" ./*
